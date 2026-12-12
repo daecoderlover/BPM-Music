@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BPM Music — Heart & Rhythm Studio</title>
+  <link rel="icon" type="image/png" href="https://githubusercontent.com" />
+
+  <link rel="preconnect" href="https://googleapis.com" />
+  <link rel="preconnect" href="https://gstatic.com" crossorigin />
+  <link href="https://googleapis.com" rel="stylesheet" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0B1120; color: #F8FAFC; min-height: 100vh; }
+
+    #daecoderlover-splash {
+      position: fixed; inset: 0; z-index: 100000;
+      background: radial-gradient(circle at center, #0F172A 0%, #020617 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; padding: 20px; text-align: center;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #daecoderlover-splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .dcl-profile-icon {
+      width: 84px; height: 84px; border-radius: 20px;
+      border: 2px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.35); object-fit: cover;
+    }
+    .dcl-brand-text {
+      font-family: 'Orbitron', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: clamp(24px, 6.5vw, 48px); font-weight: 900; letter-spacing: 0.14em;
+      background: linear-gradient(90deg, #38BDF8 0%, #818CF8 50%, #4ADE80 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .dcl-sub-bar { width: min(220px, 60vw); height: 3px; border-radius: 999px; background: linear-gradient(90deg, #38BDF8, #4ADE80); }
+
+    #sinus-splash {
+      position: fixed; inset: 0; z-index: 99999;
+      background: #FFFFFF; color: #0F172A;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; padding: 20px;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    #sinus-splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .monitor-frame {
+      width: min(460px, 92vw); background: #0F172A; border: 4px solid #CBD5E1;
+      border-radius: 18px; padding: 14px; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+    }
+    .monitor-top { display: flex; justify-content: space-between; align-items: center; font-family: 'Orbitron', monospace; font-size: 12px; color: #22C55E; margin-bottom: 8px; }
+    #splash-ecg-canvas { width: 100%; height: 120px; display: block; background: #020617; border-radius: 10px; }
+
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+      padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .app-title { font-family: 'Orbitron', monospace; font-size: 18px; font-weight: 900; color: #38BDF8; letter-spacing: 0.08em; }
+    .header-btns { display: flex; align-items: center; gap: 10px; }
+    .btn-primary { background: #2563EB; color: #FFF; border: none; border-radius: 10px; padding: 9px 15px; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .btn-mute { background: #1E293B; color: #E2E8F0; border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+    main { max-width: 980px; margin: 0 auto; padding: 22px 16px 80px; }
+    .empty-state { text-align: center; padding: 60px 20px; color: #94A3B8; border: 1px dashed rgba(255,255,255,0.15); border-radius: 16px; }
+    .hearts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; }
+
+    .heart-card { background: #0F172A; border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 16px; position: relative; }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+    .heart-name { font-size: 17px; font-weight: 700; color: #F8FAFC; }
+    .rhythm-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-top: 4px; background: rgba(255,255,255,0.08); }
+    .bpm-readout { font-family: 'Orbitron', monospace; font-size: 28px; font-weight: 900; text-align: right; line-height: 1; }
+    .bpm-sub { font-size: 11px; color: #94A3B8; text-align: right; margin-top: 3px; }
+    .ecg-canvas { width: 100%; height: 110px; background: #020617; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; display: block; margin: 10px 0 12px; }
+
+    .card-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .bpm-slider-wrap { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #94A3B8; }
+    .bpm-slider-wrap input { width: 100%; accent-color: #38BDF8; }
+    .dots-wrap { position: relative; }
+    .dots-btn { width: 36px; height: 36px; border-radius: 9px; background: #1E293B; border: 1px solid rgba(255,255,255,0.14); color: #F8FAFC; font-size: 18px; font-weight: 700; cursor: pointer; }
+    .dots-menu { display: none; position: absolute; right: 0; bottom: 42px; background: #1E293B; border: 1px solid rgba(255,255,255,0.16); border-radius: 12px; padding: 6px; min-width: 185px; z-index: 40; box-shadow: 0 12px 28px rgba(0,0,0,0.65); }
+    .dots-menu.open { display: block; }
+    .menu-action { width: 100%; text-align: left; background: none; border: none; color: #F8FAFC; padding: 9px 11px; font-size: 13.5px; font-weight: 600; border-radius: 8px; cursor: pointer; display: block; margin-bottom: 2px; }
+    .menu-action:hover { background: rgba(56, 189, 248, 0.16); }
+    .menu-action.cpr-btn { background: rgba(234, 179, 8, 0.16); color: #FACC15; }
+    .menu-action.shock-btn { background: rgba(239, 68, 68, 0.22); color: #FCA5A5; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(2, 6, 23, 0.82); backdrop-filter: blur(5px); align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto; background: #0F172A; border: 1px solid rgba(255,255,255,0.14); border-radius: 16px; padding: 20px; }
+    .modal-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-top h2 { font-size: 18px; color: #38BDF8; }
+    .close-btn { background: none; border: none; color: #94A3B8; font-size: 20px; cursor: pointer; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12.5px; color: #CBD5E1; margin-bottom: 5px; font-weight: 600; }
+    .field input { width: 100%; padding: 9px 11px; border-radius: 8px; background: #020617; border: 1px solid rgba(255,255,255,0.16); color: #F8FAFC; font-size: 14px; }
+    .range-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+    .rhythm-choice { width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 7px; border-radius: 9px; background: #1E293B; border: 1px solid rgba(255,255,255,0.1); color: #F8FAFC; font-size: 13.5px; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .rhythm-choice.coming-soon { opacity: 0.6; cursor: not-allowed; border-style: dashed; }
+    .soon-tag { font-size: 10px; background: rgba(56, 189, 248, 0.2); color: #38BDF8; padding: 2px 7px; border-radius: 999px; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. First Startup Screen: DAECODERLOVER -->
+  <div id="daecoderlover-splash">
+    <img class="dcl-profile-icon" src="https://githubusercontent.com" alt="DAECODERLOVER" />
+    <div class="dcl-brand-text">DAECODERLOVER</div>
+    <div class="dcl-sub-bar"></div>
+  </div>
+
+  <!-- 2. Second Startup Screen: White Sinus Monitor (Beeps Once) -->
+  <div id="sinus-splash">
+    <div class="monitor-frame">
+      <div class="monitor-top">
+        <span>LEAD II — SINUS RHYTHM</span>
+        <span>75 BPM</span>
+      </div>
+      <canvas id="splash-ecg-canvas" width="420" height="120"></canvas>
+    </div>
+    <div style="font-family:'Orbitron',monospace; font-weight:900; font-size:15px; color:#0F172A;">BPM MUSIC MONITOR</div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="app-title">BPM MUSIC</div>
+    <div class="header-btns">
+      <button type="button" class="btn-mute" id="audio-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
+      <button type="button" class="btn-primary" onclick="openCreateModal()">+ Create Heart</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main>
+    <div id="empty-state" class="empty-state">
+      <p style="font-size:16px; font-weight:600; color:#E2E8F0; margin-bottom:6px;">No Hearts Created Yet</p>
+      <p style="font-size:13.5px;">Tap <strong>+ Create Heart</strong> to add a Normal Sinus Rhythm monitor and drum pulse.</p>
+    </div>
+    <div id="hearts-grid" class="hearts-grid"></div>
+  </main>
+
+  <!-- Create Heart Modal -->
+  <div id="create-modal" class="modal-backdrop" onclick="closeCreateModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-top">
+        <h2>Create Heart</h2>
+        <button type="button" class="close-btn" onclick="closeCreateModal()">✕</button>
+      </div>
+      <form onsubmit="handleCreateHeart(event)">
+        <div class="field">
+          <label>Title of Heart</label>
+          <input type="text" id="heart-title" placeholder="e.g. Patient 01 / Lead Drum" required />
+        </div>
+        <div class="field">
+          <label>Normal BPMs (Green Heartbeats — Starts Here)</label>
+          <div class="range-row">
+            <input type="number" id="norm-min" value="60" required />
+            <span>-</span>
+            <input type="number" id="norm-max" value="100" required />
+          </div>
+        </div>
+        <div class="field">
+          <label>Tach BPMs — Sinus Tach (Any Unique Number — Yellow Heartbeats)</label>
+          <input type="number" id="tach-bpm" value="130" required />
+        </div>
+        <div class="field">
+          <label>Bach BPMs — Sinus Bach (Any Unique Number — Purple Heartbeats)</label>
+          <input type="number" id="bach-bpm" value="45" required />
+        </div>
+        <div class="field">
+          <label>Heart Block Degree (1–3 Only — Yellow)</label>
+          <input type="number" id="block-deg" min="1" max="3" value="2" required />
+        </div>
+        <div class="field">
+          <label>V-Tach BPM (Red)</label>
+          <input type="number" id="vtach-bpm" value="180" required />
+        </div>
+        <div class="field">
+          <label>Pulseless VT BPM (Red — Shockable)</label>
+          <input type="number" id="pvt-bpm" value="200" required />
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%; margin-top:6px;">Create Heart (Start Normal)</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Change Rhythm Modal (Three-Dot -> Change to) -->
+  <div id="rhythm-modal" class="modal-backdrop" onclick="closeRhythmModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-top">
+        <h2>Change Rhythm To</h2>
+        <button type="button" class="close-btn" onclick="closeRhythmModal()">✕</button>
+      </div>
+      <div id="rhythm-options-list"></div>
+    </div>
+  </div>
+    <script>
+    let audioEnabled = true;
+    let audioCtx = null;
+    const hearts = [];
+    let activeHeartId = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playMonitorBeep(freq = 880, duration = 0.08, type = 'sine', gainVal = 0.14) {
+      if (!audioEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      document.getElementById('audio-toggle-btn').textContent = audioEnabled ? 'Sound: ON' : 'Sound: OFF';
+      if (audioEnabled) playMonitorBeep(880, 0.07);
+    }
+
+    const RHYTHM_META = {
+      normal:      { label: 'Normal Sinus Rhythm', color: '#22C55E', shockable: false },
+      tach:        { label: 'Sinus Tach',          color: '#EAB308', shockable: false },
+      bach:        { label: 'Sinus Bach',          color: '#A855F7', shockable: false },
+      stelevation: { label: 'ST Elevation',        color: '#EF4444', shockable: false },
+      heartblock:  { label: 'Heart Block',         color: '#EAB308', shockable: false },
+      asystole:    { label: 'Asystole',            color: '#FFFFFF', shockable: false },
+      vtach:       { label: 'V-Tach',              color: '#EF4444', shockable: false },
+      vfib:        { label: 'V-Fib',               color: '#EF4444', shockable: true  },
+      pea:         { label: 'PEA',                 color: '#EF4444', shockable: false },
+      pulselessvt: { label: 'Pulseless VT',        color: '#EF4444', shockable: true  },
+      cpr:         { label: 'CPR Rhythm',          color: '#38BDF8', shockable: false }
+    };
+
+    function openCreateModal() { document.getElementById('create-modal').classList.add('open'); }
+    function closeCreateModal() { document.getElementById('create-modal').classList.remove('open'); }
+    function closeRhythmModal() { document.getElementById('rhythm-modal').classList.remove('open'); }
+
+    function handleCreateHeart(e) {
+      e.preventDefault();
+      ensureAudio();
+
+      const normMin = parseInt(document.getElementById('norm-min').value, 10);
+      const normMax = parseInt(document.getElementById('norm-max').value, 10);
+      const tachBpm = parseInt(document.getElementById('tach-bpm').value, 10);
+      const bachBpm = parseInt(document.getElementById('bach-bpm').value, 10);
+
+      if (normMin > normMax) { alert('Normal BPM min cannot be greater than Normal BPM max.'); return; }
+      if (tachBpm >= normMin && tachBpm <= normMax) { alert('Tach BPM cannot be inside the Normal Sinus BPM range.'); return; }
+      if (bachBpm >= normMin && bachBpm <= normMax) { alert('Bach BPM cannot be inside the Normal Sinus BPM range.'); return; }
+      if (tachBpm === bachBpm) { alert('Tach BPM and Bach BPM cannot be the same number.'); return; }
+
+      hearts.push({
+        id: Date.now(),
+        title: document.getElementById('heart-title').value.trim() || 'Heart Monitor',
+        normMin, normMax, tachBpm, bachBpm,
+        blockDeg: Math.min(3, Math.max(1, parseInt(document.getElementById('block-deg').value, 10) || 2)),
+        vtachBpm: parseInt(document.getElementById('vtach-bpm').value, 10) || 180,
+        pvtBpm: parseInt(document.getElementById('pvt-bpm').value, 10) || 200,
+        rhythm: 'normal',
+        prevRhythm: 'normal',
+        bpm: Math.round((normMin + normMax) / 2),
+        cprTimeout: null,
+        phase: 0,
+        lastBeatTime: 0
+      });
+
+      closeCreateModal();
+      renderHearts();
+    }
+
+    function getHeartColor(h) { return h.rhythm === 'heartblock' ? '#EAB308' : RHYTHM_META[h.rhythm].color; }
+    function getHeartLabel(h) { return h.rhythm === 'heartblock' ? `Heart Block (Degree ${h.blockDeg})` : RHYTHM_META[h.rhythm].label; }
+    function getBpmDisplay(h) {
+      if (h.rhythm === 'vfib') return '---';
+      if (h.rhythm === 'asystole') return '0';
+      if (h.rhythm === 'cpr') return '110';
+      return String(h.bpm);
+    }
+
+    function renderHearts() {
+      const grid = document.getElementById('hearts-grid');
+      const empty = document.getElementById('empty-state');
+      empty.style.display = hearts.length ? 'none' : 'block';
+
+      grid.innerHTML = hearts.map(h => {
+        const color = getHeartColor(h);
+        const isShockable = RHYTHM_META[h.rhythm].shockable;
+        const showSlider = !['vfib', 'asystole', 'cpr'].includes(h.rhythm);
+        const maxSlider = Math.max(240, h.normMax + 20, h.tachBpm + 20, h.bachBpm + 20, h.vtachBpm + 20, h.pvtBpm + 20);
+        const minSlider = Math.min(20, h.normMin, h.tachBpm, h.bachBpm);
+
+        return `
+          <div class="heart-card" style="border-color:${color}44;">
+            <div class="card-header">
+              <div>
+                <div class="heart-name">${h.title}</div>
+                <span class="rhythm-badge" style="color:${color};">${getHeartLabel(h)}</span>
+              </div>
+              <div>
+                <div class="bpm-readout" id="bpm-val-${h.id}" style="color:${color};">${getBpmDisplay(h)}</div>
+                <div class="bpm-sub">BPM</div>
+              </div>
+            </div>
+            <canvas class="ecg-canvas" id="canvas-${h.id}" width="360" height="110"></canvas>
+            <div class="card-footer">
+              ${showSlider
+                ? `<div class="bpm-slider-wrap"><span>BPM</span><input type="range" min="${minSlider}" max="${maxSlider}" value="${h.bpm}" oninput="updateHeartBpm(${h.id}, this.value)" /></div>`
+                : `<div class="bpm-slider-wrap"><span>Fixed Rhythm Mode</span></div>`}
+              <div class="dots-wrap">
+                <button type="button" class="dots-btn" onclick="toggleDotsMenu(event, ${h.id})">⋮</button>
+                <div class="dots-menu" id="menu-${h.id}" onclick="event.stopPropagation()">
+                  <button type="button" class="menu-action" onclick="openRhythmModal(${h.id})">Change to...</button>
+                  <button type="button" class="menu-action cpr-btn" onclick="pressCPR(${h.id})">CPR (Tap Repeatedly)</button>
+                  ${isShockable ? `<button type="button" class="menu-action shock-btn" onclick="pressShock(${h.id})">⚡ Shock</button>` : ''}
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+      function updateHeartBpm(id, val) {
+      const h = hearts.find(item => item.id === id);
+      if (!h) return;
+      const newBpm = parseInt(val, 10);
+      h.bpm = newBpm;
+
+      if (['normal', 'tach', 'bach'].includes(h.rhythm)) {
+        let nextRhythm = h.rhythm;
+        if (newBpm === h.tachBpm) nextRhythm = 'tach';
+        else if (newBpm === h.bachBpm) nextRhythm = 'bach';
+        else if (newBpm >= h.normMin && newBpm <= h.normMax) nextRhythm = 'normal';
+
+        if (nextRhythm !== h.rhythm) {
+          h.rhythm = nextRhythm;
+          h.prevRhythm = nextRhythm;
+          renderHearts();
+          return;
+        }
+      }
+
+      const el = document.getElementById(`bpm-val-${h.id}`);
+      if (el) el.textContent = getBpmDisplay(h);
+    }
+
+    function toggleDotsMenu(e, id) {
+      e.stopPropagation();
+      document.querySelectorAll('.dots-menu').forEach(m => { if (m.id !== `menu-${id}`) m.classList.remove('open'); });
+      const menu = document.getElementById(`menu-${id}`);
+      if (menu) menu.classList.toggle('open');
+    }
+    document.addEventListener('click', () => document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open')));
+
+    function openRhythmModal(id) {
+      activeHeartId = id;
+      document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
+      const h = hearts.find(item => item.id === id);
+      if (!h) return;
+
+      const list = [
+        { key: 'normal',      name: `Normal (${h.normMin}-${h.normMax} BPM)`, color: '#22C55E' },
+        { key: 'tach',        name: `Sinus Tach (${h.tachBpm} BPM)`,          color: '#EAB308' },
+        { key: 'bach',        name: `Sinus Bach (${h.bachBpm} BPM)`,          color: '#A855F7' },
+        { key: 'stelevation', name: 'ST Elevation',                           color: '#EF4444' },
+        { key: 'heartblock',  name: `Heart Block (Degree ${h.blockDeg})`,     color: '#EAB308' },
+        { key: 'asystole',    name: 'Asystole',                               color: '#FFFFFF' },
+        { key: 'vtach',       name: `V-Tach (${h.vtachBpm} BPM)`,             color: '#EF4444' },
+        { key: 'vfib',        name: 'V-Fib (No BPM)',                         color: '#EF4444' },
+        { key: 'pea',         name: 'PEA',                                    color: '#EF4444' },
+        { key: 'pulselessvt', name: `Pulseless VT (${h.pvtBpm} BPM)`,         color: '#EF4444' }
+      ];
+
+      document.getElementById('rhythm-options-list').innerHTML =
+        list.map(opt => `
+          <button type="button" class="rhythm-choice" onclick="setHeartRhythm('${opt.key}')">
+            <span>${opt.name}</span>
+            <span style="width:12px; height:12px; border-radius:50%; background:${opt.color}; display:inline-block;"></span>
+          </button>`).join('') +
+        `<button type="button" class="rhythm-choice coming-soon" disabled>
+          <span>+ Create Custom Rhythm</span>
+          <span class="soon-tag">COMING SOON</span>
+        </button>`;
+
+      document.getElementById('rhythm-modal').classList.add('open');
+    }
+
+    function setHeartRhythm(key) {
+      const h = hearts.find(item => item.id === activeHeartId);
+      if (!h) return;
+      clearTimeout(h.cprTimeout);
+      h.rhythm = key;
+      h.prevRhythm = key;
+      if (key === 'normal') h.bpm = Math.round((h.normMin + h.normMax) / 2);
+      else if (key === 'tach') h.bpm = h.tachBpm;
+      else if (key === 'bach') h.bpm = h.bachBpm;
+      else if (key === 'vtach') h.bpm = h.vtachBpm;
+      else if (key === 'pulselessvt') h.bpm = h.pvtBpm;
+      else if (key === 'asystole' || key === 'vfib') h.bpm = 0;
+      closeRhythmModal();
+      renderHearts();
+    }
+
+    function pressCPR(id) {
+      const h = hearts.find(item => item.id === id);
+      if (!h) return;
+      if (h.rhythm !== 'cpr') {
+        h.prevRhythm = h.rhythm;
+        h.rhythm = 'cpr';
+        renderHearts();
+        const menu = document.getElementById(`menu-${h.id}`);
+        if (menu) menu.classList.add('open');
+      }
+      playMonitorBeep(220, 0.09, 'triangle', 0.22);
+      clearTimeout(h.cprTimeout);
+      h.cprTimeout = setTimeout(() => { h.rhythm = h.prevRhythm; renderHearts(); }, 1400);
+    }
+
+    function pressShock(id) {
+      const h = hearts.find(item => item.id === id);
+      if (!h || !RHYTHM_META[h.rhythm].shockable) return;
+      playMonitorBeep(1400, 0.22, 'sawtooth', 0.25);
+      h.rhythm = 'normal';
+      h.prevRhythm = 'normal';
+      h.bpm = Math.round((h.normMin + h.normMax) / 2);
+      renderHearts();
+    }
+
+    (function runStartupScreens() {
+      const splash1 = document.getElementById('daecoderlover-splash');
+      const splash2 = document.getElementById('sinus-splash');
+      const canvas = document.getElementById('splash-ecg-canvas');
+      const ctx = canvas.getContext('2d');
+      let x = 0;
+
+      const waveTimer = setInterval(() => {
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.18)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#22C55E';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i < canvas.width; i++) {
+          const phase = (i + x) % 140;
+          let y = 60;
+          if (phase > 20 && phase < 32) y = 52;
+          else if (phase >= 45 && phase < 50) y = 68;
+          else if (phase >= 50 && phase < 56) y = 14;
+          else if (phase >= 56 && phase < 62) y = 96;
+          else if (phase >= 78 && phase < 96) y = 46;
+          if (i === 0) ctx.moveTo(i, y);
+          else ctx.lineTo(i, y);
+        }
+        ctx.stroke();
+        x += 6;
+      }, 30);
+
+      setTimeout(() => {
+        splash1.classList.add('hide');
+        setTimeout(() => splash1.remove(), 450);
+        playMonitorBeep(920, 0.11, 'sine', 0.16);
+        setTimeout(() => {
+          clearInterval(waveTimer);
+          splash2.classList.add('hide');
+          setTimeout(() => splash2.remove(), 450);
+        }, 1300);
+      }, 1100);
+    })();
+
+    function animateMonitors(now) {
+      hearts.forEach(h => {
+        const canvas = document.getElementById(`canvas-${h.id}`);
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const color = getHeartColor(h);
+
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.24)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const activeBpm = h.rhythm === 'cpr' ? 110 : (h.rhythm === 'vfib' ? 220 : h.bpm);
+        h.phase += activeBpm > 0 ? Math.max(2, activeBpm / 16) : 2.5;
+
+        if (activeBpm > 0 && !['vfib', 'asystole', 'pea', 'pulselessvt'].includes(h.rhythm)) {
+          const intervalMs = 60000 / activeBpm;
+          if (now - h.lastBeatTime >= intervalMs) {
+            h.lastBeatTime = now;
+            const pitch = h.rhythm === 'cpr' ? 220 : (h.rhythm === 'tach' || h.rhythm === 'vtach' ? 980 : 780);
+            playMonitorBeep(pitch, 0.06, h.rhythm === 'cpr' ? 'triangle' : 'sine', 0.1);
+          }
+        }
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let x = 0; x < canvas.width; x++) {
+          const t = (x + h.phase) % 140;
+          let y = 55;
+          if (h.rhythm === 'asystole') y = 55 + Math.sin((x + h.phase) * 0.05) * 1.2;
+          else if (h.rhythm === 'vfib') y = 55 + Math.sin((x + h.phase) * 0.28) * 24 + Math.cos((x + h.phase) * 0.61) * 14;
+          else if (h.rhythm === 'vtach' || h.rhythm === 'pulselessvt') y = 55 + Math.sin((x + h.phase) * 0.22) * 36;
+          else if (h.rhythm === 'cpr') y = t < 35 ? 20 : (t < 70 ? 88 : 55);
+          else if (h.rhythm === 'stelevation') {
+            if (t > 18 && t < 30) y = 47;
+            else if (t >= 44 && t < 50) y = 14;
+            else if (t >= 50 && t < 82) y = 34;
+            else if (t >= 82 && t < 96) y = 42;
+          } else if (h.rhythm === 'heartblock') {
+            const cycle = (x + h.phase) % 280;
+            if (cycle > 18 && cycle < 30) y = 47;
+            else if (cycle >= 46 && cycle < 51) y = 12;
+            else if (cycle >= 51 && cycle < 57) y = 90;
+            else if (cycle > 158 && cycle < 170) y = 47;
+          } else {
+            if (t > 18 && t < 30) y = 47;
+            else if (t >= 44 && t < 48) y = 63;
+            else if (t >= 48 && t < 53) y = 12;
+            else if (t >= 53 && t < 58) y = 90;
+            else if (t >= 74 && t < 92) y = 42;
+          }
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      });
+      requestAnimationFrame(animateMonitors);
+    }
+    requestAnimationFrame(animateMonitors);
+  </script>
+</body>
+</html>

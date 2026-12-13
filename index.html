@@ -306,6 +306,8 @@
       asystole:    { label: 'Asystole',            color: '#FFFFFF', shockable: false },
       vtach:       { label: 'V-Tach',              color: '#EF4444', shockable: false },
       vfib:        { label: 'V-Fib',               color: '#EF4444', shockable: true  },
+      afib:        { label: 'A-Fib',               color: '#F97316', shockable: false },
+      finevfib:    { label: 'Fine VF',             color: '#EF4444', shockable: true  },
       pea:         { label: 'PEA',                 color: '#EF4444', shockable: false },
       pulselessvt: { label: 'Pulseless VT',        color: '#EF4444', shockable: true  },
       cpr:         { label: 'CPR Rhythm',          color: '#38BDF8', shockable: false }
@@ -363,7 +365,7 @@
     function getHeartColor(h) { return h.rhythm === 'heartblock' ? '#EAB308' : RHYTHM_META[h.rhythm].color; }
     function getHeartLabel(h) { return h.rhythm === 'heartblock' ? `Heart Block (Degree ${h.blockDeg})` : RHYTHM_META[h.rhythm].label; }
     function getBpmDisplay(h) {
-      if (h.rhythm === 'vfib') return '---';
+      if (h.rhythm === 'vfib' || h.rythym === 'finevfib') return '---';
       if (h.rhythm === 'asystole') return '0';
       if (h.rhythm === 'cpr') return '110';
       return String(h.bpm);
@@ -377,7 +379,7 @@
       grid.innerHTML = hearts.map(h => {
         const color = getHeartColor(h);
         const isShockable = RHYTHM_META[h.rhythm].shockable;
-        const showSlider = !['vfib', 'asystole', 'cpr'].includes(h.rhythm);
+        const showSlider = !['vfib', 'finevfib', 'asystole', 'cpr'].includes(h.rhythm);
         const isRec = recordingHeartId === h.id;
         const maxSlider = Math.max(240, h.normMax + 20, h.tachBpm + 20, h.bachBpm + 20, h.vtachBpm + 20, h.pvtBpm + 20);
         const minSlider = Math.max(1, Math.min(h.normMin, h.tachBpm, h.bachBpm));
@@ -466,6 +468,8 @@
         { key: 'asystole',    name: 'Asystole',                               color: '#FFFFFF' },
         { key: 'vtach',       name: `V-Tach (${h.vtachBpm} BPM)`,             color: '#EF4444' },
         { key: 'vfib',        name: 'V-Fib (No BPM)',                         color: '#EF4444' },
+        { key: 'afib',        name: 'A-Fib (Irregular)',                      color: '#F97316' },
+        { key: 'finevfib',    name: 'Fine VF (Low-Amp, No BPM)',              color: '#EF4444' },  
         { key: 'pea',         name: 'PEA',                                    color: '#EF4444' },
         { key: 'pulselessvt', name: `Pulseless VT (${h.pvtBpm} BPM)`,         color: '#EF4444' }
       ];
@@ -496,14 +500,14 @@
       else if (key === 'bach') h.bpm = h.bachBpm;
       else if (key === 'vtach') h.bpm = h.vtachBpm;
       else if (key === 'pulselessvt') h.bpm = h.pvtBpm;
-      else if (key === 'asystole' || key === 'vfib') h.bpm = 0;
+      else if (key === 'asystole' || key === 'vfib' || key === 'finevfib') h.bpm = 0;
       h.nextBeatAt = performance.now() + (h.bpm > 0 ? 60000 / h.bpm : 0);
       saveHearts();
       closeRhythmModal();
       renderHearts();
     }
 
-    // Shock on V-Fib or Pulseless VT -> converts to Asystole first!
+    // Shock on V-Fib/Fine VF or Pulseless VT -> converts to Asystole first!
     function pressShock(id) {
       const h = hearts.find(item => item.id === id);
       if (!h || !RHYTHM_META[h.rhythm].shockable) return;
@@ -657,8 +661,8 @@
 
       activeRecorder.start(250);
     }
-<!-- === END PART 4 OF 5 === -->
-<!-- === START PART 5 OF 5: WORKER UPLOAD, STARTUP SCREENS & TRUE BPM ENGINE === -->
+// END PART 4 OF 5
+// START PART 5 OF 5: WORKER UPLOAD, STARTUP SCREENS & TRUE BPM ENGINE
     async function uploadRecordedVideo() {
       if (!latestRecordedBlob) return;
       const workerUrl = document.getElementById('worker-upload-url').value.trim();
@@ -768,6 +772,19 @@
           let y = 55;
           if (h.rhythm === 'asystole') y = 55 + Math.sin((x + h.phase) * 0.05) * 1.2;
           else if (h.rhythm === 'vfib') y = 55 + Math.sin((x + h.phase) * 0.28) * 24 + Math.cos((x + h.phase) * 0.61) * 14;
+          else if (h.rhythm === 'finevfib') {
+            y = 55 + Math.sin((x + h.phase) * 0.34) * 4.2 + Math.cos((x + h.phase) * 0.79) * 2.4;
+          } else if (h.rhythm === 'afib') {
+            const p = (x + h.phase) % 420;
+            const fib = Math.sin((x + h.phase) * 0.45) * 2.6 + Math.cos((x + h.phase) * 0.73) * 1.6;
+            y = 55 + fib;
+            if (p >= 48 && p < 53) y = 13;
+            else if (p >= 53 && p < 58) y = 89;
+            else if (p >= 142 && p < 147) y = 15;
+            else if (p >= 147 && p < 152) y = 87;
+            else if (p >= 310 && p < 315) y = 12;
+            else if (p >= 315 && p < 320) y = 90;
+          }
           else if (h.rhythm === 'vtach' || h.rhythm === 'pulselessvt') y = 55 + Math.sin((x + h.phase) * 0.22) * 36;
           else if (h.rhythm === 'cpr') y = t < 35 ? 20 : (t < 70 ? 88 : 55);
           else if (h.rhythm === 'stelevation') {

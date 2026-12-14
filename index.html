@@ -301,12 +301,16 @@
       normal:      { label: 'Normal Sinus Rhythm', color: '#22C55E', shockable: false },
       tach:        { label: 'Sinus Tach',          color: '#EAB308', shockable: false },
       bach:        { label: 'Sinus Bach',          color: '#A855F7', shockable: false },
+      junctional:  { label: 'Junctional Rhythm',   color: '#A855F7', shockable: false },
       stelevation: { label: 'ST Elevation',        color: '#EF4444', shockable: false },
       heartblock:  { label: 'Heart Block',         color: '#EAB308', shockable: false },
       asystole:    { label: 'Asystole',            color: '#FFFFFF', shockable: false },
       vtach:       { label: 'V-Tach',              color: '#EF4444', shockable: false },
+      torsades:    { label: 'Torsades de Pointes', color: '#EF4444', shockable: true  },
+      svt:         { label: 'SVT',                 color: '#EAB308', shockable: false },
       vfib:        { label: 'V-Fib',               color: '#EF4444', shockable: true  },
       afib:        { label: 'A-Fib',               color: '#F97316', shockable: false },
+      aflutter:    { label: 'Atrial Flutter',      color: '#F97316', shockable: false },
       finevfib:    { label: 'Fine VF',             color: '#EF4444', shockable: true  },
       pea:         { label: 'PEA',                 color: '#EF4444', shockable: false },
       pulselessvt: { label: 'Pulseless VT',        color: '#EF4444', shockable: true  },
@@ -416,8 +420,8 @@
           </div>`;
       }).join('');
     }
-<!-- === END PART 3 OF 5 === -->
-<!-- === START PART 4 OF 5: SLIDER, RHYTHM MENU, 50/50 RESUSCITATION & VIDEO RECORDER === -->
+// END PART 3 OF 5
+// START PART 4 OF 5: SLIDER, RHYTHM MENU, 50/50 RESUSCITATION & VIDEO RECORDER
     function updateHeartBpm(id, val) {
       const h = hearts.find(item => item.id === id);
       if (!h) return;
@@ -464,11 +468,15 @@
         { key: 'normal',      name: `Normal (${h.normMin}-${h.normMax} BPM)`, color: '#22C55E' },
         { key: 'tach',        name: `Sinus Tach (${h.tachBpm} BPM)`,          color: '#EAB308' },
         { key: 'bach',        name: `Sinus Bach (${h.bachBpm} BPM)`,          color: '#A855F7' },
+        { key: 'junctional',  name: 'Junctional Rhythm (No P-Wave)',          color: '#A855F7' },
         { key: 'stelevation', name: 'ST Elevation',                           color: '#EF4444' },
         { key: 'heartblock',  name: `Heart Block (Degree ${h.blockDeg})`,     color: '#EAB308' },
         { key: 'asystole',    name: 'Asystole',                               color: '#FFFFFF' },
         { key: 'vtach',       name: `V-Tach (${h.vtachBpm} BPM)`,             color: '#EF4444' },
+        { key: 'svt',         name: 'SVT (Rapid Narrow)',                     color: '#EAB308' },
+        { key: 'torsades',    name: 'Torsades de Pointes (Twisting)',         color: '#EF4444' },
         { key: 'vfib',        name: 'V-Fib (No BPM)',                         color: '#EF4444' },
+        { key: 'aflutter',    name: 'Atrial Flutter (Sawtooth)',              color: '#F97316' },
         { key: 'afib',        name: 'A-Fib (Irregular)',                      color: '#F97316' },
         { key: 'finevfib',    name: 'Fine VF (Low-Amp, No BPM)',              color: '#EF4444' },  
         { key: 'pea',         name: 'PEA',                                    color: '#EF4444' },
@@ -502,6 +510,10 @@
       else if (key === 'vtach') h.bpm = h.vtachBpm;
       else if (key === 'pulselessvt') h.bpm = h.pvtBpm;
       else if (key === 'asystole' || key === 'vfib' || key === 'finevfib') h.bpm = 0;
+      else if (key === 'aflutter') h.bpm = 150;
+      else if (key === 'svt') h.bpm = 180;
+      else if (key === 'junctional') h.bpm = 50;
+      else if (key === 'torsades') h.bpm = 220; 
       h.nextBeatAt = performance.now() + (h.bpm > 0 ? 60000 / h.bpm : 0);
       saveHearts();
       closeRhythmModal();
@@ -685,7 +697,7 @@
       }
     }
 
-        // Smooth Gaussian curve helper for realistic ECG morphology
+     // Smooth Gaussian curve helper for realistic ECG morphology
     function ecgGauss(x, center, width, amp) {
       return amp * Math.exp(-Math.pow((x - center) / width, 2));
     }
@@ -803,6 +815,36 @@
           return midY + pWave + wideQrs + tWave;
         }
       }
+      if (rhythm === 'aflutter') {
+        // Classic 3:1 sawtooth flutter waves between narrow QRS spikes
+        const fw = ((t % 46.66) / 46.66);
+        const sawtooth = (fw < 0.72 ? (fw / 0.72) * 14 - 7 : ((1 - fw) / 0.28) * 14 - 7);
+        const qrs = ecgGauss(t, 44, 1.9, 5) + ecgGauss(t, 47, 2.1, -41) + ecgGauss(t, 50, 2.2, 25);
+        return midY + sawtooth + qrs;
+      }
+
+      if (rhythm === 'svt') {
+        // Rapid narrow-complex tachycardia with buried P-wave
+        const u = ((absX % 85) + 85) % 85;
+        const qrs = ecgGauss(u, 28, 1.8, 5) + ecgGauss(u, 31, 2.0, -42) + ecgGauss(u, 34, 2.1, 26);
+        const tWave = ecgGauss(u, 56, 7.5, -13);
+        return midY + qrs + tWave;
+      }
+
+      if (rhythm === 'junctional') {
+        // Narrow QRS + T-wave with absent P-wave
+        const qrs = ecgGauss(t, 44, 1.9, 6) + ecgGauss(t, 47, 2.2, -41) + ecgGauss(t, 51, 2.3, 25);
+        const tWave = ecgGauss(t, 82, 9.5, -13);
+        return midY + qrs + tWave;
+      }
+
+      if (rhythm === 'torsades') {
+        // Twisting-envelope polymorphic VT ("twisting of the points")
+        const twist = 0.28 + 0.72 * Math.abs(Math.sin(absX * 0.011));
+        const fastWave = Math.sin(absX * 0.24) * 35;
+        return midY + fastWave * twist;
+      }
+
 
       // Default: Crisp Normal Sinus / Tach / Bach PQRST wave
       const pWave = ecgGauss(t, 24, 5.5, -7.5);

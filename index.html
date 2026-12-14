@@ -5,11 +5,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BPM Music — Heart & Rhythm Studio</title>
-  <link rel="icon" type="image/png" href="https://githubusercontent.com" />
+  <link rel="icon" type="image/png" href="https://github.com/daecoderlover/Daelan-s-Downloadable-Items/blob/main/download-icon192.png" />
 
-  <link rel="preconnect" href="https://googleapis.com" />
-  <link rel="preconnect" href="https://gstatic.com" crossorigin />
-  <link href="https://googleapis.com" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap" rel="stylesheet">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -910,6 +910,16 @@
         renderSmoothEcgCanvas(canvas, h.rhythm, h.blockDeg, h.phase, getHeartColor(h));
       });
       requestAnimationFrame(animateMonitors);
+    }
+
+    loadHearts();
+    renderHearts();
+    requestAnimationFrame(animateMonitors);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
   </script>
 </body>

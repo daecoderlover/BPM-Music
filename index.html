@@ -365,11 +365,12 @@
     function getHeartColor(h) { return h.rhythm === 'heartblock' ? '#EAB308' : RHYTHM_META[h.rhythm].color; }
     function getHeartLabel(h) { return h.rhythm === 'heartblock' ? `Heart Block (Degree ${h.blockDeg})` : RHYTHM_META[h.rhythm].label; }
     function getBpmDisplay(h) {
-      if (h.rhythm === 'vfib' || h.rythym === 'finevfib') return '---';
+      if (h.rhythm === 'vfib' || h.rhythm === 'finevfib') return '---';
       if (h.rhythm === 'asystole') return '0';
       if (h.rhythm === 'cpr') return '110';
       return String(h.bpm);
     }
+
 
     function renderHearts() {
       const grid = document.getElementById('hearts-grid');
@@ -684,33 +685,180 @@
       }
     }
 
+        // Smooth Gaussian curve helper for realistic ECG morphology
+    function ecgGauss(x, center, width, amp) {
+      return amp * Math.exp(-Math.pow((x - center) / width, 2));
+    }
+
+    // Subtle 5mm hospital ECG grid background
+    function drawMonitorGrid(ctx, w, h) {
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let gx = 0; gx < w; gx += 18) {
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, h);
+      }
+      for (let gy = 0; gy < h; gy += 18) {
+        ctx.moveTo(0, gy);
+        ctx.lineTo(w, gy);
+      }
+      ctx.stroke();
+    }
+
+    // High-resolution waveform generator for all 13 rhythms
+    function sampleRhythmY(rhythm, blockDeg, absX, midY) {
+      const t = ((absX % 140) + 140) % 140;
+
+      if (rhythm === 'asystole') {
+        return midY + Math.sin(absX * 0.04) * 1.1 + Math.cos(absX * 0.17) * 0.4;
+      }
+
+      if (rhythm === 'vfib') {
+        const env = 0.75 + 0.35 * Math.sin(absX * 0.025);
+        const chaos = Math.sin(absX * 0.23) * 18 + Math.cos(absX * 0.47) * 11 + Math.sin(absX * 0.83) * 6;
+        return midY + chaos * env;
+      }
+
+      if (rhythm === 'finevfib') {
+        const chaos = Math.sin(absX * 0.31) * 4.0 + Math.cos(absX * 0.67) * 2.5 + Math.sin(absX * 1.13) * 1.5;
+        return midY + chaos;
+      }
+
+      if (rhythm === 'vtach') {
+        // Broad monophasic "shark-fin" ventricular complexes
+        const u = ((absX % 70) + 70) % 70;
+        const wave = Math.sin((u / 70) * Math.PI * 2) + 0.32 * Math.sin((u / 70) * Math.PI * 4);
+        return midY - wave * 30;
+      }
+
+      if (rhythm === 'pulselessvt') {
+        // Rapid, sharper, higher-amplitude monophasic VT complexes
+        const u = ((absX % 58) + 58) % 58;
+        const wave = Math.sin((u / 58) * Math.PI * 2) + 0.42 * Math.sin((u / 58) * Math.PI * 4);
+        return midY - wave * 34;
+      }
+
+      if (rhythm === 'pea') {
+        // Organized but wide, sluggish, low-voltage QRS complexes (no mechanical pulse)
+        const p = ((absX % 160) + 160) % 160;
+        const wideQrs = ecgGauss(p, 55, 7.5, -24) + ecgGauss(p, 68, 8.5, 16);
+        const sluggishT = ecgGauss(p, 102, 14, -7);
+        return midY + wideQrs + sluggishT;
+      }
+
+      if (rhythm === 'cpr') {
+        // Smooth mechanical chest compression & recoil curve
+        const comp = ecgGauss(t, 32, 13, -34) + ecgGauss(t, 64, 14, 24);
+        return midY + comp;
+      }
+
+      if (rhythm === 'afib') {
+        // Irregularly irregular R-R intervals with fine fibrillatory baseline
+        const p = ((absX % 420) + 420) % 420;
+        const fib = Math.sin(absX * 0.42) * 2.1 + Math.cos(absX * 0.79) * 1.4;
+        let qrs = 0;
+        [48, 138, 295, 368].forEach(pos => {
+          qrs += ecgGauss(p, pos - 4, 2.2, 5) + ecgGauss(p, pos, 2.4, -40) + ecgGauss(p, pos + 4, 2.6, 24);
+        });
+        return midY + fib + qrs;
+      }
+
+      if (rhythm === 'stelevation') {
+        // Smooth P-QRS with convex "tombstone" ST-segment elevation into T-wave
+        const pWave = ecgGauss(t, 24, 5.5, -7);
+        const qWave = ecgGauss(t, 43, 2.0, 6);
+        const rWave = ecgGauss(t, 47, 2.4, -40);
+        const stTombstone = ecgGauss(t, 66, 14.0, -21);
+        const tWave = ecgGauss(t, 86, 9.0, -15);
+        return midY + pWave + qWave + rWave + stTombstone + tWave;
+      }
+
+      if (rhythm === 'heartblock') {
+        const deg = blockDeg || 2;
+        if (deg === 1) {
+          // Prolonged PR interval
+          const pWave = ecgGauss(t, 16, 5.5, -7);
+          const qrs = ecgGauss(t, 56, 2.0, 6) + ecgGauss(t, 60, 2.3, -40) + ecgGauss(t, 64, 2.5, 25);
+          const tWave = ecgGauss(t, 92, 9.5, -13);
+          return midY + pWave + qrs + tWave;
+        } else if (deg === 2) {
+          // 2:1 conduction (every second P-wave is dropped)
+          const cycle = ((absX % 280) + 280) % 280;
+          const p1 = ecgGauss(cycle, 24, 5.5, -7);
+          const qrs1 = ecgGauss(cycle, 44, 2.0, 6) + ecgGauss(cycle, 48, 2.3, -40) + ecgGauss(cycle, 52, 2.5, 25);
+          const t1 = ecgGauss(cycle, 80, 9.5, -13);
+          const p2Dropped = ecgGauss(cycle, 164, 5.5, -7);
+          return midY + p1 + qrs1 + t1 + p2Dropped;
+        } else {
+          // Degree 3: Complete AV dissociation (P-waves and wide escape QRS run independently)
+          const pCycle = ((absX % 115) + 115) % 115;
+          const vCycle = ((absX % 235) + 235) % 235;
+          const pWave = ecgGauss(pCycle, 25, 5.5, -7);
+          const wideQrs = ecgGauss(vCycle, 90, 5.0, -34) + ecgGauss(vCycle, 100, 6.0, 22);
+          const tWave = ecgGauss(vCycle, 134, 11.0, -11);
+          return midY + pWave + wideQrs + tWave;
+        }
+      }
+
+      // Default: Crisp Normal Sinus / Tach / Bach PQRST wave
+      const pWave = ecgGauss(t, 24, 5.5, -7.5);
+      const qWave = ecgGauss(t, 43, 1.9, 6.5);
+      const rWave = ecgGauss(t, 47, 2.2, -42);
+      const sWave = ecgGauss(t, 51, 2.3, 27);
+      const tWave = ecgGauss(t, 82, 9.5, -13.5);
+      return midY + pWave + qWave + rWave + sWave + tWave;
+    }
+
+    // Crisp Retina-scaled ECG line renderer with phosphor glow
+    function renderSmoothEcgCanvas(canvas, rhythm, blockDeg, phase, color) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = canvas.clientWidth || 360;
+      const cssH = canvas.clientHeight || 110;
+
+      if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      drawMonitorGrid(ctx, cssW, cssH);
+
+      const midY = cssH / 2;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.25;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 7;
+
+      ctx.beginPath();
+      // Sample every 0.75px for ultra-smooth peaks even at high BPM
+      for (let x = 0; x <= cssW; x += 0.75) {
+        const y = sampleRhythmY(rhythm, blockDeg, x + phase, midY);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     (function runStartupScreens() {
       const splash1 = document.getElementById('daecoderlover-splash');
       const splash2 = document.getElementById('sinus-splash');
       const canvas = document.getElementById('splash-ecg-canvas');
-      const ctx = canvas.getContext('2d');
       let x = 0;
 
       const waveTimer = setInterval(() => {
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.18)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.strokeStyle = '#22C55E';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        for (let i = 0; i < canvas.width; i++) {
-          const phase = (i + x) % 140;
-          let y = 60;
-          if (phase > 20 && phase < 32) y = 52;
-          else if (phase >= 45 && phase < 50) y = 68;
-          else if (phase >= 50 && phase < 56) y = 14;
-          else if (phase >= 56 && phase < 62) y = 96;
-          else if (phase >= 78 && phase < 96) y = 46;
-          if (i === 0) ctx.moveTo(i, y);
-          else ctx.lineTo(i, y);
-        }
-        ctx.stroke();
+        renderSmoothEcgCanvas(canvas, 'normal', 2, x, '#22C55E');
         x += 6;
-      }, 30);
+      }, 25);
 
       setTimeout(() => {
         splash1.classList.add('hide');
@@ -728,8 +876,8 @@
     setInterval(() => {
       const now = performance.now();
       hearts.forEach(h => {
-        const activeBpm = h.rhythm === 'cpr' ? 110 : (h.rhythm === 'vfib' ? 220 : h.bpm);
-        if (activeBpm <= 0 || ['vfib', 'asystole', 'pea', 'pulselessvt'].includes(h.rhythm)) return;
+        const activeBpm = h.rhythm === 'cpr' ? 110 : ((h.rhythm === 'vfib' || h.rhythm === 'finevfib') ? 220 : h.bpm);
+        if (activeBpm <= 0 || ['vfib', 'finevfib', 'asystole', 'pea', 'pulselessvt'].includes(h.rhythm)) return;
 
         const intervalMs = 60000 / activeBpm;
         if (!h.nextBeatAt || h.nextBeatAt - now > intervalMs * 1.5) {
@@ -754,68 +902,15 @@
       hearts.forEach(h => {
         const canvas = document.getElementById(`canvas-${h.id}`);
         if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        const color = getHeartColor(h);
 
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        const activeBpm = h.rhythm === 'cpr' ? 110 : (h.rhythm === 'vfib' ? 220 : h.bpm);
+        const activeBpm = h.rhythm === 'cpr' ? 110 : ((h.rhythm === 'vfib' || h.rhythm === 'finevfib') ? 220 : h.bpm);
         const pxPerSec = activeBpm > 0 ? (activeBpm / 60) * 140 : 45;
         h.phase += pxPerSec * dtSec;
 
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        for (let x = 0; x < canvas.width; x++) {
-          const t = (x + h.phase) % 140;
-          let y = 55;
-          if (h.rhythm === 'asystole') y = 55 + Math.sin((x + h.phase) * 0.05) * 1.2;
-          else if (h.rhythm === 'vfib') y = 55 + Math.sin((x + h.phase) * 0.28) * 24 + Math.cos((x + h.phase) * 0.61) * 14;
-          else if (h.rhythm === 'finevfib') {
-            y = 55 + Math.sin((x + h.phase) * 0.34) * 4.2 + Math.cos((x + h.phase) * 0.79) * 2.4;
-          } else if (h.rhythm === 'afib') {
-            const p = (x + h.phase) % 420;
-            const fib = Math.sin((x + h.phase) * 0.45) * 2.6 + Math.cos((x + h.phase) * 0.73) * 1.6;
-            y = 55 + fib;
-            if (p >= 48 && p < 53) y = 13;
-            else if (p >= 53 && p < 58) y = 89;
-            else if (p >= 142 && p < 147) y = 15;
-            else if (p >= 147 && p < 152) y = 87;
-            else if (p >= 310 && p < 315) y = 12;
-            else if (p >= 315 && p < 320) y = 90;
-          }
-          else if (h.rhythm === 'vtach' || h.rhythm === 'pulselessvt') y = 55 + Math.sin((x + h.phase) * 0.22) * 36;
-          else if (h.rhythm === 'cpr') y = t < 35 ? 20 : (t < 70 ? 88 : 55);
-          else if (h.rhythm === 'stelevation') {
-            if (t > 18 && t < 30) y = 47;
-            else if (t >= 44 && t < 50) y = 14;
-            else if (t >= 50 && t < 82) y = 34;
-            else if (t >= 82 && t < 96) y = 42;
-          } else if (h.rhythm === 'heartblock') {
-            const cycle = (x + h.phase) % 280;
-            if (cycle > 18 && cycle < 30) y = 47;
-            else if (cycle >= 46 && cycle < 51) y = 12;
-            else if (cycle >= 51 && cycle < 57) y = 90;
-            else if (cycle > 158 && cycle < 170) y = 47;
-          } else {
-            if (t > 18 && t < 30) y = 47;
-            else if (t >= 44 && t < 48) y = 63;
-            else if (t >= 48 && t < 53) y = 12;
-            else if (t >= 53 && t < 58) y = 90;
-            else if (t >= 74 && t < 92) y = 42;
-          }
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
+        renderSmoothEcgCanvas(canvas, h.rhythm, h.blockDeg, h.phase, getHeartColor(h));
       });
       requestAnimationFrame(animateMonitors);
     }
-
-    loadHearts();
-    renderHearts();
-    requestAnimationFrame(animateMonitors);
   </script>
 </body>
 </html>

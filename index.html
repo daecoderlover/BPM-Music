@@ -437,6 +437,7 @@
                   <button type="button" class="menu-action cpr-btn" onclick="pressCPR(${h.id})">CPR (Tap 100-120 BPM)</button>
                   <button type="button" class="menu-action" style="background:rgba(249,115,22,0.18); color:#FDBA74;" onclick="pressAdrenaline(${h.id})">💉 Adrenaline Boost</button>
                   <button type="button" class="menu-action" style="background:rgba(34,197,94,0.18); color:#86EFAC;" onclick="pressExercise(${h.id})">🏃 Do Exercise</button>
+                  <button type="button" class="menu-action rec-btn" onclick="toggleRecordHeart(${h.id})">${isRec ? '⏹ Stop & Save Video' : '⏺ Record Video'}</button>
                   ${isShockable ? `<button type="button" class="menu-action shock-btn" onclick="pressShock(${h.id})">⚡ Shock</button>` : ''}
                   <button type="button" class="menu-action del-btn" onclick="deleteHeart(${h.id})">Delete Heart</button>
                 </div>

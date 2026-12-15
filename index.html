@@ -527,6 +527,7 @@
       playMonitorBeep(1400, 0.22, 'sawtooth', 0.25);
       clearTimeout(h.cprTimeout);
       h.cprCount = 0;
+      h.shockSpike = 4;
       h.rhythm = 'asystole';
       h.prevRhythm = 'asystole';
       h.bpm = 0;
@@ -721,7 +722,7 @@
       ctx.stroke();
     }
 
-    // High-resolution waveform generator for all 13 rhythms
+    // High-resolution waveform generator for all rhythms
     function sampleRhythmY(rhythm, blockDeg, absX, midY) {
       const t = ((absX % 140) + 140) % 140;
 
@@ -855,8 +856,8 @@
       return midY + pWave + qWave + rWave + sWave + tWave;
     }
 
-    // Crisp Retina-scaled ECG line renderer with phosphor glow
-    function renderSmoothEcgCanvas(canvas, rhythm, blockDeg, phase, color) {
+    // Real-Monitor Sweep-Bar & Ring-Buffer Renderer (Preserves Past Rhythms Behind New Ones)
+    function renderSweepEcgCanvas(canvas, h, dtSec) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const cssW = canvas.clientWidth || 360;
       const cssH = canvas.clientHeight || 110;
@@ -866,6 +867,41 @@
         canvas.height = Math.round(cssH * dpr);
       }
 
+      const bufLen = Math.max(240, Math.round(cssW));
+      if (!h.trace || h.trace.length !== bufLen) {
+        h.trace = new Array(bufLen).fill(null);
+        h.cursor = 0;
+        h.phase = 0;
+      }
+
+      const activeBpm = h.rhythm === 'cpr' ? 110 : ((h.rhythm === 'vfib' || h.rhythm === 'finevfib') ? 220 : h.bpm);
+      const pxPerSec = activeBpm > 0 ? (activeBpm / 60) * 140 : 65;
+      const stepPx = pxPerSec * dtSec;
+      const steps = Math.max(1, Math.min(30, Math.round(stepPx)));
+      const subStep = stepPx / steps;
+
+      const color = getHeartColor(h);
+      const gapSize = 14;
+
+      for (let s = 0; s < steps; s++) {
+        h.phase += subStep;
+        let offsetY = sampleRhythmY(h.rhythm, h.blockDeg, h.phase, 0);
+        let ptColor = color;
+
+        if (h.shockSpike && h.shockSpike > 0) {
+          offsetY = h.shockSpike % 2 === 0 ? -46 : 44;
+          ptColor = '#FACC15';
+          h.shockSpike--;
+        }
+
+        h.trace[h.cursor] = { offsetY, color: ptColor };
+
+        for (let g = 1; g <= gapSize; g++) {
+          h.trace[(h.cursor + g) % bufLen] = null;
+        }
+        h.cursor = (h.cursor + 1) % bufLen;
+      }
+
       const ctx = canvas.getContext('2d');
       ctx.save();
       ctx.scale(dpr, dpr);
@@ -873,21 +909,55 @@
       drawMonitorGrid(ctx, cssW, cssH);
 
       const midY = cssH / 2;
-      ctx.strokeStyle = color;
+      const scaleX = cssW / bufLen;
       ctx.lineWidth = 2.25;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 7;
 
-      ctx.beginPath();
-      // Sample every 0.75px for ultra-smooth peaks even at high BPM
-      for (let x = 0; x <= cssW; x += 0.75) {
-        const y = sampleRhythmY(rhythm, blockDeg, x + phase, midY);
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      let drawing = false;
+      let currentSegColor = null;
+
+      for (let i = 0; i < bufLen; i++) {
+        const pt = h.trace[i];
+        if (!pt) {
+          if (drawing) {
+            ctx.stroke();
+            drawing = false;
+          }
+          continue;
+        }
+
+        const x = i * scaleX;
+        const y = midY + pt.offsetY;
+
+        if (!drawing || pt.color !== currentSegColor) {
+          if (drawing) ctx.stroke();
+          ctx.beginPath();
+          ctx.strokeStyle = pt.color;
+          ctx.shadowColor = pt.color;
+          ctx.shadowBlur = 7;
+          ctx.moveTo(x, y);
+          currentSegColor = pt.color;
+          drawing = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
       }
-      ctx.stroke();
+      if (drawing) ctx.stroke();
+
+      const headIdx = (h.cursor - 1 + bufLen) % bufLen;
+      const headPt = h.trace[headIdx];
+      if (headPt) {
+        const hx = headIdx * scaleX;
+        const hy = midY + headPt.offsetY;
+        ctx.beginPath();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = headPt.color;
+        ctx.shadowBlur = 12;
+        ctx.arc(hx, hy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.restore();
     }
 
@@ -895,11 +965,10 @@
       const splash1 = document.getElementById('daecoderlover-splash');
       const splash2 = document.getElementById('sinus-splash');
       const canvas = document.getElementById('splash-ecg-canvas');
-      let x = 0;
+      const splashHeart = { rhythm: 'normal', blockDeg: 2, bpm: 75, phase: 0, trace: null, cursor: 0 };
 
       const waveTimer = setInterval(() => {
-        renderSmoothEcgCanvas(canvas, 'normal', 2, x, '#22C55E');
-        x += 6;
+        renderSweepEcgCanvas(canvas, splashHeart, 0.025);
       }, 25);
 
       setTimeout(() => {
@@ -935,7 +1004,6 @@
       });
     }, 10);
 
-    // True Exact BPM Waveform Renderer (140px = 1 exact heartbeat cycle)
     let lastFrameTime = performance.now();
     function animateMonitors(now) {
       const dtSec = Math.min(0.1, (now - lastFrameTime) / 1000);
@@ -944,12 +1012,7 @@
       hearts.forEach(h => {
         const canvas = document.getElementById(`canvas-${h.id}`);
         if (!canvas) return;
-
-        const activeBpm = h.rhythm === 'cpr' ? 110 : ((h.rhythm === 'vfib' || h.rhythm === 'finevfib') ? 220 : h.bpm);
-        const pxPerSec = activeBpm > 0 ? (activeBpm / 60) * 140 : 45;
-        h.phase += pxPerSec * dtSec;
-
-        renderSmoothEcgCanvas(canvas, h.rhythm, h.blockDeg, h.phase, getHeartColor(h));
+        renderSweepEcgCanvas(canvas, h, dtSec);
       });
       requestAnimationFrame(animateMonitors);
     }

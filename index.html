@@ -567,37 +567,198 @@
       renderHearts();
     }
 
-    // CPR: 50/50 chance to restore Normal Sinus Rhythm after pumping Asystole (5+ taps); otherwise stays Asystole!
+    // Tap-Driven CPR: 1 tap = 1 compression wave; 100-120 BPM = good flow, <100 = low flow, >120 = no blood to brain
     function pressCPR(id) {
       const h = hearts.find(item => item.id === id);
       if (!h) return;
+      const now = performance.now();
+
       if (h.rhythm !== 'cpr') {
         h.prevRhythm = h.rhythm;
-        h.cprCount = 0;
+        h.goodCprCount = 0;
+        h.lastCprTap = 0;
+        h.cprRate = 0;
         h.rhythm = 'cpr';
-        renderHearts();
-        const menu = document.getElementById(`menu-${h.id}`);
-        if (menu) menu.classList.add('open');
       }
-      h.cprCount = (h.cprCount || 0) + 1;
-      playMonitorBeep(220, 0.09, 'triangle', 0.22);
+
+      if (h.lastCprTap > 0) {
+        const deltaMs = Math.max(120, now - h.lastCprTap);
+        h.cprRate = Math.min(300, Math.round(60000 / deltaMs));
+      } else {
+        h.cprRate = 110;
+      }
+      h.lastCprTap = now;
+      h.cprPulseStart = now;
+
+      if (h.cprRate >= 100 && h.cprRate <= 120) {
+        h.goodCprCount = (h.goodCprCount || 0) + 1;
+        playMonitorBeep(240, 0.08, 'triangle', 0.22);
+      } else if (h.cprRate > 120) {
+        playMonitorBeep(140, 0.07, 'sawtooth', 0.18);
+      } else {
+        playMonitorBeep(180, 0.08, 'triangle', 0.16);
+      }
+
+      renderHearts();
+      const menu = document.getElementById(`menu-${h.id}`);
+      if (menu) menu.classList.add('open');
 
       clearTimeout(h.cprTimeout);
       h.cprTimeout = setTimeout(() => {
-        if (h.prevRhythm === 'asystole' && h.cprCount >= 5 && Math.random() < 0.5) {
+        const roll = Math.random();
+        const goodTaps = h.goodCprCount || 0;
+
+        if (h.prevRhythm === 'asystole' && goodTaps >= 5) {
+          if (roll < 0.5) {
+            h.rhythm = 'normal';
+            h.prevRhythm = 'normal';
+            h.bpm = Math.round((h.normMin + h.normMax) / 2);
+            playMonitorBeep(980, 0.14, 'sine', 0.18);
+          } else if (roll < 0.78) {
+            h.rhythm = 'pea';
+            h.prevRhythm = 'pea';
+            h.bpm = 75;
+          } else {
+            h.rhythm = 'asystole';
+          }
+        } else if ((h.prevRhythm === 'vfib' || h.prevRhythm === 'finevfib') && goodTaps >= 5 && roll < 0.4) {
+          h.rhythm = 'pea';
+          h.prevRhythm = 'pea';
+          h.bpm = 75;
+        } else if (h.prevRhythm === 'pea' && goodTaps >= 5 && roll < 0.6) {
           h.rhythm = 'normal';
           h.prevRhythm = 'normal';
           h.bpm = Math.round((h.normMin + h.normMax) / 2);
-          h.nextBeatAt = performance.now() + (60000 / h.bpm);
           playMonitorBeep(980, 0.14, 'sine', 0.18);
         } else {
           h.rhythm = h.prevRhythm;
         }
-        h.cprCount = 0;
+
+        h.goodCprCount = 0;
+        h.lastCprTap = 0;
+        h.cprRate = 0;
+        h.nextBeatAt = performance.now() + (h.bpm > 0 ? 60000 / h.bpm : 0);
         saveHearts();
         renderHearts();
-      }, 1400);
+      }, 1050);
     }
+
+    function pressAdrenaline(id) {
+      const h = hearts.find(item => item.id === id);
+      if (!h) return;
+      const keepMenuOpen = () => {
+        const menu = document.getElementById(`menu-${h.id}`);
+        if (menu) menu.classList.add('open');
+      };
+
+      if (h.rhythm === 'asystole') {
+        h.rhythm = Math.random() < 0.65 ? 'vfib' : 'pea';
+        h.prevRhythm = h.rhythm;
+        h.bpm = h.rhythm === 'pea' ? 75 : 0;
+        playMonitorBeep(1100, 0.14, 'sawtooth', 0.18);
+        saveHearts();
+        renderHearts();
+        keepMenuOpen();
+        return;
+      }
+
+      if (h.rhythm === 'pea') {
+        h.rhythm = Math.random() < 0.6 ? 'normal' : 'vtach';
+        h.prevRhythm = h.rhythm;
+        h.bpm = h.rhythm === 'normal' ? Math.round((h.normMin + h.normMax) / 2) : h.vtachBpm;
+        playMonitorBeep(1100, 0.14, 'sine', 0.18);
+        saveHearts();
+        renderHearts();
+        keepMenuOpen();
+        return;
+      }
+
+      if (['vfib', 'finevfib', 'pulselessvt', 'torsades'].includes(h.rhythm)) {
+        playMonitorBeep(600, 0.1, 'triangle', 0.15);
+        return;
+      }
+
+      h.adrenalineActive = true;
+      h.bpm = Math.min(260, (h.bpm || 80) + 26);
+      h.nextBeatAt = performance.now() + (60000 / h.bpm);
+
+      if (h.bpm >= Math.max(180, h.vtachBpm)) {
+        h.rhythm = 'vtach';
+        h.prevRhythm = 'vtach';
+        h.adrenalineActive = false;
+        playMonitorBeep(1250, 0.18, 'sawtooth', 0.22);
+      } else if (h.bpm >= 150) {
+        h.rhythm = 'tach';
+        h.prevRhythm = 'tach';
+        playMonitorBeep(1160, 0.1, 'sawtooth', 0.18);
+      } else {
+        if (['normal', 'bach', 'exercise'].includes(h.rhythm) && h.bpm >= h.tachBpm) {
+          h.rhythm = 'tach';
+          h.prevRhythm = 'tach';
+        }
+        playMonitorBeep(980, 0.08, 'sine', 0.16);
+      }
+
+      saveHearts();
+      renderHearts();
+      keepMenuOpen();
+    }
+
+    function pressExercise(id) {
+      const h = hearts.find(item => item.id === id);
+      if (!h) return;
+      if (['asystole', 'vfib', 'finevfib', 'pea', 'pulselessvt', 'torsades'].includes(h.rhythm)) {
+        alert('Cannot exercise during cardiac arrest — resuscitate first!');
+        return;
+      }
+      h.adrenalineActive = false;
+      h.rhythm = 'exercise';
+      h.prevRhythm = 'exercise';
+      const targetMin = Math.max(105, h.normMax + 15);
+      h.bpm = Math.min(175, Math.max(targetMin, (h.bpm || 80) + 22));
+      h.nextBeatAt = performance.now() + (60000 / h.bpm);
+      playMonitorBeep(860, 0.08, 'sine', 0.14);
+      saveHearts();
+      renderHearts();
+      const menu = document.getElementById(`menu-${h.id}`);
+      if (menu) menu.classList.add('open');
+    }
+
+    setInterval(() => {
+      let needsRender = false;
+      hearts.forEach(h => {
+        const restingBpm = Math.round((h.normMin + h.normMax) / 2);
+        if (h.adrenalineActive && ['normal', 'tach', 'bach'].includes(h.rhythm)) {
+          if (h.bpm > restingBpm) {
+            h.bpm = Math.max(restingBpm, h.bpm - 3);
+            if (h.bpm <= h.normMax && h.rhythm === 'tach') {
+              h.rhythm = 'normal';
+              h.prevRhythm = 'normal';
+              needsRender = true;
+            }
+            const el = document.getElementById(`bpm-val-${h.id}`);
+            if (el) el.textContent = getBpmDisplay(h);
+          } else {
+            h.adrenalineActive = false;
+          }
+        }
+        if (h.rhythm === 'exercise') {
+          if (h.bpm > restingBpm) {
+            h.bpm = Math.max(restingBpm, h.bpm - 2);
+            const el = document.getElementById(`bpm-val-${h.id}`);
+            if (el) el.textContent = getBpmDisplay(h);
+          } else {
+            h.rhythm = 'normal';
+            h.prevRhythm = 'normal';
+            needsRender = true;
+          }
+        }
+      });
+      if (needsRender) {
+        saveHearts();
+        renderHearts();
+      }
+    }, 650);
 
     // Clean Button-Free Canvas Video Recording (Mobile Chrome Fixed)
     function toggleRecordHeart(id) {

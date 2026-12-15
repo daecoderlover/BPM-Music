@@ -299,12 +299,16 @@
 
     const RHYTHM_META = {
       normal:      { label: 'Normal Sinus Rhythm', color: '#22C55E', shockable: false },
+      sinusattr:   { label: 'Sinus Arrhythmia',    color: '#22C55E', shockable: false },
+      pvc:         { label: 'Sinus + PVC',         color: '#22C55E', shockable: false },
       tach:        { label: 'Sinus Tach',          color: '#EAB308', shockable: false },
       bach:        { label: 'Sinus Bach',          color: '#A855F7', shockable: false },
       junctional:  { label: 'Junctional Rhythm',   color: '#A855F7', shockable: false },
       stelevation: { label: 'ST Elevation',        color: '#EF4444', shockable: false },
       heartblock:  { label: 'Heart Block',         color: '#EAB308', shockable: false },
+      agonal:      { label: 'Agonal Rhythm',       color: '#EF4444', shockable: false },
       asystole:    { label: 'Asystole',            color: '#FFFFFF', shockable: false },
+      vpaced:      { label: 'V-Paced',             color: '#38BDF8', shockable: false },
       vtach:       { label: 'V-Tach',              color: '#EF4444', shockable: false },
       torsades:    { label: 'Torsades de Pointes', color: '#EF4444', shockable: true  },
       svt:         { label: 'SVT',                 color: '#EAB308', shockable: false },
@@ -466,12 +470,16 @@
 
       const list = [
         { key: 'normal',      name: `Normal (${h.normMin}-${h.normMax} BPM)`, color: '#22C55E' },
+        { key: 'sinusattr',   name: 'Sinus Arrhythmia (Breathing Wave)',      color: '#22C55E' },
+        { key: 'pvc',         name: 'Sinus + PVCs (Extra Giant Beat)',        color: '#22C55E' },
         { key: 'tach',        name: `Sinus Tach (${h.tachBpm} BPM)`,          color: '#EAB308' },
         { key: 'bach',        name: `Sinus Bach (${h.bachBpm} BPM)`,          color: '#A855F7' },
         { key: 'junctional',  name: 'Junctional Rhythm (No P-Wave)',          color: '#A855F7' },
         { key: 'stelevation', name: 'ST Elevation',                           color: '#EF4444' },
         { key: 'heartblock',  name: `Heart Block (Degree ${h.blockDeg})`,     color: '#EAB308' },
         { key: 'asystole',    name: 'Asystole',                               color: '#FFFFFF' },
+        { key: 'agonal',      name: 'Agonal Rhythm (Slow Dying Beats)',       color: '#EF4444' },
+        { key: 'vpaced',      name: 'V-Paced (Pacemaker Spikes)',             color: '#38BDF8' },
         { key: 'vtach',       name: `V-Tach (${h.vtachBpm} BPM)`,             color: '#EF4444' },
         { key: 'svt',         name: 'SVT (Rapid Narrow)',                     color: '#EAB308' },
         { key: 'torsades',    name: 'Torsades de Pointes (Twisting)',         color: '#EF4444' },
@@ -514,6 +522,9 @@
       else if (key === 'svt') h.bpm = 180;
       else if (key === 'junctional') h.bpm = 50;
       else if (key === 'torsades') h.bpm = 220; 
+      else if (key === 'sinusattr' || key === 'pvc') h.bpm = Math.round((h.normMin + h.normMax) / 2);
+      else if (key === 'vpaced') h.bpm = 70;
+      else if (key === 'agonal') h.bpm = 15;
       h.nextBeatAt = performance.now() + (h.bpm > 0 ? 60000 / h.bpm : 0);
       saveHearts();
       closeRhythmModal();
@@ -788,6 +799,48 @@
         const stTombstone = ecgGauss(t, 66, 14.0, -21);
         const tWave = ecgGauss(t, 86, 9.0, -15);
         return midY + pWave + qWave + rWave + stTombstone + tWave;
+      }
+
+      if (rhythm === 'sinusattr') {
+        // Breathing-modulated R-R spacing (speeds up on inhale, slows down on exhale)
+        const warpedX = absX + Math.sin(absX * 0.015) * 28;
+        const st = ((warpedX % 140) + 140) % 140;
+        const pWave = ecgGauss(st, 24, 5.5, -7.5);
+        const qWave = ecgGauss(st, 43, 1.9, 6.5);
+        const rWave = ecgGauss(st, 47, 2.2, -42);
+        const sWave = ecgGauss(st, 51, 2.3, 27);
+        const tWave = ecgGauss(st, 82, 9.5, -13.5);
+        return midY + pWave + qWave + rWave + sWave + tWave;
+      }
+
+      if (rhythm === 'pvc') {
+        // 2 normal beats followed by 1 early giant wide inverted PVC + compensatory pause
+        const cycle = ((absX % 420) + 420) % 420;
+        if (cycle < 140) {
+          const t1 = cycle;
+          return midY + ecgGauss(t1, 24, 5.5, -7.5) + ecgGauss(t1, 43, 1.9, 6.5) + ecgGauss(t1, 47, 2.2, -42) + ecgGauss(t1, 51, 2.3, 27) + ecgGauss(t1, 82, 9.5, -13.5);
+        } else if (cycle < 260) {
+          const t2 = cycle - 140;
+          return midY + ecgGauss(t2, 24, 5.5, -7.5) + ecgGauss(t2, 43, 1.9, 6.5) + ecgGauss(t2, 47, 2.2, -42) + ecgGauss(t2, 51, 2.3, 27) + ecgGauss(t2, 82, 9.5, -13.5);
+        } else {
+          const t3 = cycle - 260;
+          return midY + ecgGauss(t3, 18, 6.5, 44) + ecgGauss(t3, 32, 8.0, -28) + ecgGauss(t3, 56, 12.0, -16);
+        }
+      }
+
+      if (rhythm === 'vpaced') {
+        // Sharp vertical pacemaker spike right before each wide ventricular complex
+        const spike = ecgGauss(t, 36, 0.75, -46) + ecgGauss(t, 37.5, 0.75, 18);
+        const wideQrs = ecgGauss(t, 45, 4.8, -35) + ecgGauss(t, 55, 5.8, 26);
+        const tWave = ecgGauss(t, 86, 10.5, -12);
+        return midY + spike + wideQrs + tWave;
+      }
+
+      if (rhythm === 'agonal') {
+        // Wide, sluggish dying ventricular complexes with long flatline gaps
+        const wideQrs = ecgGauss(t, 50, 9.5, -26) + ecgGauss(t, 68, 11.0, 18);
+        const dyingT = ecgGauss(t, 98, 15.0, -7);
+        return midY + wideQrs + dyingT;
       }
 
       if (rhythm === 'heartblock') {

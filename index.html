@@ -201,6 +201,59 @@
     </div>
   </div>
 
+  <!-- Custom Rhythm Creator Modal (BETA) -->
+  <div id="custom-rhythm-modal" class="modal-backdrop" onclick="closeCustomRhythmModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-top">
+        <h2>Custom Rhythm <span class="soon-tag">BETA</span></h2>
+        <button type="button" class="close-btn" onclick="closeCustomRhythmModal()">✕</button>
+      </div>
+
+      <div class="field">
+        <label>Rhythm Name</label>
+        <input type="text" id="cr-name" placeholder="e.g. Zombie Heart (Inverted P)" required />
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:12px;">
+        <div class="field" style="margin:0;">
+          <label>Wave Color</label>
+          <input type="color" id="cr-color" value="#22C55E" oninput="drawCustomEditor()" style="height:40px; padding:3px;" />
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Default BPM</label>
+          <input type="number" id="cr-bpm" value="80" min="1" max="300" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Load Template (Edit Any Point Below)</label>
+        <select id="cr-template" onchange="applyCustomTemplate(this.value)" style="width:100%; padding:9px; border-radius:8px; background:#020617; border:1px solid rgba(255,255,255,0.16); color:#F8FAFC; font-size:13.5px;">
+          <option value="normal">Normal Sinus (P, Q, R, S, T, U)</option>
+          <option value="zombie">Zombie Heart (Inverted P-Wave)</option>
+          <option value="stelev">ST Elevation (Tombstone)</option>
+          <option value="vtach">V-Tach Wave</option>
+          <option value="blank">Blank Flatline (Draw From Scratch)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Beat Shape Editor (Tap to Add/Move Point, Drag Vertically)</label>
+        <canvas id="cr-editor-canvas" width="380" height="140" style="width:100%; height:140px; background:#020617; border:1px solid rgba(56,189,248,0.35); border-radius:10px; touch-action:none; display:block;"></canvas>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:11.5px; color:#94A3B8;">
+          <span id="cr-point-info">Tap a dot to drag, or tap line to add dot</span>
+          <button type="button" class="btn-mute" style="padding:4px 9px; font-size:11.5px;" onclick="deleteSelectedCrPoint()">Remove Dot</button>
+        </div>
+      </div>
+
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#CBD5E1; margin-bottom:14px; cursor:pointer;">
+        <input type="checkbox" id="cr-shockable" style="width:16px; height:16px;" />
+        Shockable Rhythm (Shows ⚡ Shock button)
+      </label>
+
+      <button type="button" class="btn-primary" style="width:100%;" onclick="saveCustomRhythm()">Save & Apply Custom Rhythm</button>
+    </div>
+  </div>
+
   <!-- Recorded Video Export / Upload Modal -->
   <div id="export-modal" class="modal-backdrop" onclick="closeExportModal()">
     <div class="modal-box" onclick="event.stopPropagation()">
@@ -224,6 +277,20 @@
 <!-- === START PART 3 OF 5: STATE, STORAGE, AUDIO & CARD RENDERER === -->
   <script>
     const STORAGE_KEY = 'bpm_music_hearts_v1';
+    const CUSTOM_RHYTHMS_KEY = 'bpm_music_custom_rhythms_v1';
+    let customRhythms = [];
+
+    function loadCustomRhythms() {
+      try {
+        customRhythms = JSON.parse(localStorage.getItem(CUSTOM_RHYTHMS_KEY) || '[]');
+      } catch (e) { customRhythms = []; }
+    }
+    function persistCustomRhythms() {
+      localStorage.setItem(CUSTOM_RHYTHMS_KEY, JSON.stringify(customRhythms));
+    }
+    function getCustomRhythm(key) {
+      return customRhythms.find(c => c.key === key) || null;
+    }
     const WORKER_URL_KEY = 'bpm_music_worker_url';
     let audioEnabled = true;
     let audioCtx = null;
@@ -372,27 +439,16 @@
     }
 
     function getHeartColor(h) {
-      if (h.rhythm === 'heartblock') return '#EAB308';
-      if (h.rhythm === 'cpr') {
-        const rate = h.cprRate || 0;
-        if (rate > 120) return '#EF4444'; // Too fast: no blood to brain
-        if (rate > 0 && rate < 100) return '#EAB308'; // Too slow: low blood flow
-        return '#38BDF8'; // 100-120 BPM optimal CPR
-      }
-      return RHYTHM_META[h.rhythm].color;
+      const cr = getCustomRhythm(h.rhythm);
+      if (cr) return cr.color;
+      return h.rhythm === 'heartblock' ? '#EAB308' : RHYTHM_META[h.rhythm].color;
     }
-
     function getHeartLabel(h) {
-      if (h.rhythm === 'heartblock') return `Heart Block (Degree ${h.blockDeg})`;
-      if (h.rhythm === 'cpr') {
-        const rate = h.cprRate || 0;
-        if (rate > 120) return 'CPR: Too Fast (No Brain Blood!)';
-        if (rate > 0 && rate < 100) return 'CPR: Too Slow (Low Blood Flow)';
-        return 'CPR: Good Compressions (100-120)';
-      }
-      return RHYTHM_META[h.rhythm].label;
+      const cr = getCustomRhythm(h.rhythm);
+      if (cr) return `${cr.name} [BETA]`;
+      return h.rhythm === 'heartblock' ? `Heart Block (Degree ${h.blockDeg})` : RHYTHM_META[h.rhythm].label;
     }
-
+    
     function getBpmDisplay(h) {
       if (h.rhythm === 'vfib' || h.rhythm === 'finevfib') return '---';
       if (h.rhythm === 'asystole') return '0';
@@ -407,7 +463,8 @@
 
       grid.innerHTML = hearts.map(h => {
         const color = getHeartColor(h);
-        const isShockable = RHYTHM_META[h.rhythm].shockable;
+        const crObj = getCustomRhythm(h.rhythm);
+        const isShockable = crObj ? !!crObj.shockable : RHYTHM_META[h.rhythm].shockable;
         const showSlider = !['vfib', 'finevfib', 'asystole', 'cpr'].includes(h.rhythm);
         const isRec = recordingHeartId === h.id;
         const maxSlider = Math.max(240, h.normMax + 20, h.tachBpm + 20, h.bachBpm + 20, h.vtachBpm + 20, h.pvtBpm + 20);
@@ -489,6 +546,15 @@
       document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
       const h = hearts.find(item => item.id === id);
       if (!h) return;
+
+      const customHtml = customRhythms.map(cr => `
+        <div style="display:flex; gap:6px; margin-bottom:7px;">
+          <button type="button" class="rhythm-choice" style="margin:0; flex:1;" onclick="setHeartRhythm('${cr.key}')">
+            <span>${cr.name} <span class="soon-tag">BETA</span></span>
+            <span style="width:12px; height:12px; border-radius:50%; background:${cr.color}; display:inline-block;"></span>
+          </button>
+          <button type="button" class="btn-mute" style="color:#F87171; padding:0 11px;" onclick="deleteCustomRhythm('${cr.key}')">✕</button>
+        </div>`).join('');
 
       const list = [
         { key: 'normal',      name: `Normal (${h.normMin}-${h.normMax} BPM)`, color: '#22C55E' },

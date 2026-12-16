@@ -290,6 +290,23 @@
       </div>
     </div>
   </div>
+
+  <!-- Auto CPR Warning Modal -->
+  <div id="autocpr-modal" class="modal-backdrop" onclick="closeAutoCprModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-top">
+        <h2 style="color:#FACC15;">⚠ Auto CPR Warning</h2>
+        <button type="button" class="close-btn" onclick="closeAutoCprModal()">✕</button>
+      </div>
+      <p style="font-size:14px; color:#F8FAFC; line-height:1.5; margin-bottom:16px;">
+        Don't abuse Auto CPR, Minigames will have no Auto CPR, learn Manual CPR, 100-110 Compressions per minute!
+      </p>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-mute" style="flex:1;" onclick="closeAutoCprModal()">Practice Manual CPR</button>
+        <button type="button" class="btn-primary" style="flex:1; background:#CA8A04;" onclick="confirmStartAutoCpr()">Start Auto CPR (105 BPM)</button>
+      </div>
+    </div>
+  </div>
 <!-- === END PART 2 OF 5 === -->
 <!-- === START PART 3 OF 5: STATE, STORAGE, AUDIO & CARD RENDERER === -->
   <script>
@@ -458,12 +475,27 @@
     function getHeartColor(h) {
       const cr = getCustomRhythm(h.rhythm);
       if (cr) return cr.color;
-      return h.rhythm === 'heartblock' ? '#EAB308' : RHYTHM_META[h.rhythm].color;
+      if (h.rhythm === 'heartblock') return '#EAB308';
+      if (h.rhythm === 'cpr') {
+        const rate = h.cprRate || 0;
+        if (rate > 120) return '#EF4444';
+        if (rate > 0 && rate < 100) return '#EAB308';
+        return '#38BDF8';
+      }
+      return RHYTHM_META[h.rhythm].color;
     }
+
     function getHeartLabel(h) {
       const cr = getCustomRhythm(h.rhythm);
       if (cr) return `${cr.name} [BETA]`;
-      return h.rhythm === 'heartblock' ? `Heart Block (Degree ${h.blockDeg})` : RHYTHM_META[h.rhythm].label;
+      if (h.rhythm === 'heartblock') return `Heart Block (Degree ${h.blockDeg})`;
+      if (h.rhythm === 'cpr') {
+        const rate = h.cprRate || 0;
+        if (rate > 120) return 'CPR: Too Fast (No Brain Blood!)';
+        if (rate > 0 && rate < 100) return 'CPR: Too Slow (Low Blood Flow)';
+        return 'CPR: Good Compressions (100-120)';
+      }
+      return RHYTHM_META[h.rhythm].label;
     }
     
     function getBpmDisplay(h) {

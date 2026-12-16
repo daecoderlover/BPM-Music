@@ -985,6 +985,10 @@
     // High-resolution waveform generator for all rhythms
     function sampleRhythmY(rhythm, blockDeg, absX, midY) {
       const t = ((absX % 140) + 140) % 140;
+      const cr = getCustomRhythm(rhythm);
+      if (cr) {
+      return evalCustomBeatY(t, cr.points, midY);
+      } 
 
       if (rhythm === 'asystole') {
         return midY + Math.sin(absX * 0.04) * 1.1 + Math.cos(absX * 0.17) * 0.4;
@@ -1319,6 +1323,7 @@
       requestAnimationFrame(animateMonitors);
     }
 
+    loadCustomRhythms();
     loadHearts();
     renderHearts();
     requestAnimationFrame(animateMonitors);

@@ -505,6 +505,14 @@
     }
 // END PART 3 OF 5
 // START PART 4 OF 5: SLIDER, RHYTHM MENU, 50/50 RESUSCITATION & VIDEO RECORDER
+    function toggleDotsMenu(e, id) {
+      e.stopPropagation();
+      document.querySelectorAll('.dots-menu').forEach(m => { if (m.id !== `menu-${id}`) m.classList.remove('open'); });
+      const menu = document.getElementById(`menu-${id}`);
+      if (menu) menu.classList.toggle('open');
+    }
+    document.addEventListener('click', () => document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open')));
+    
     function updateHeartBpm(id, val) {
       const h = hearts.find(item => item.id === id);
       if (!h) return;

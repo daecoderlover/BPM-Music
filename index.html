@@ -145,6 +145,23 @@
     <div id="hearts-grid" class="hearts-grid"></div>
   </main>
 
+  <!-- Developer Section Modal (Long-Press Blank Screen) -->
+  <div id="dev-modal" class="modal-backdrop" onclick="closeDevModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-top">
+        <h2>Developer Section</h2>
+        <button type="button" class="close-btn" onclick="closeDevModal()">✕</button>
+      </div>
+      <p style="font-size:12.5px; color:#94A3B8; line-height:1.45; margin-bottom:12px;">
+        Paste Custom Heartbeats or paste your own custom heartbeats JS Code created from your coding editor and not from built in creation
+      </p>
+      <div class="field">
+        <textarea id="dev-js-input" rows="8" placeholder='BPM_MUSIC_RHYTHM({ name: "My Editor Wave", color: "#38BDF8", bpm: 95, shockable: false, points: [{x:24,y:-8},{x:47,y:-42},{x:82,y:-14}] })' style="width:100%; padding:10px; border-radius:8px; background:#020617; border:1px solid rgba(56,189,248,0.3); color:#38BDF8; font-family:monospace; font-size:12px; resize:vertical;"></textarea>
+      </div>
+      <button type="button" class="btn-primary" style="width:100%;" onclick="runDevCustomRhythm()">Save Custom Heartbeat to App Data</button>
+    </div>
+  </div>
+
   <!-- Create Heart Modal -->
   <div id="create-modal" class="modal-backdrop" onclick="closeCreateModal()">
     <div class="modal-box" onclick="event.stopPropagation()">
@@ -1132,6 +1149,71 @@
       saveHearts();
       renderHearts();
       if (activeHeartId) openRhythmModal(activeHeartId);
+    }
+
+    // Long-press (650ms) on blank screen -> opens Developer Section modal
+    let devPressTimer = null;
+    (function bindDevLongPress() {
+      const startHold = (e) => {
+        if (e.target.closest('button, input, select, textarea, canvas, a, form, .heart-card, .modal-box, header')) return;
+        clearTimeout(devPressTimer);
+        devPressTimer = setTimeout(() => {
+          document.getElementById('dev-js-input').value = '';
+          document.getElementById('dev-modal').classList.add('open');
+        }, 650);
+      };
+      const cancelHold = () => clearTimeout(devPressTimer);
+
+      document.addEventListener('touchstart', startHold, { passive: true });
+      document.addEventListener('touchend', cancelHold);
+      document.addEventListener('touchmove', cancelHold);
+      document.addEventListener('mousedown', startHold);
+      document.addEventListener('mouseup', cancelHold);
+    })();
+
+    function closeDevModal() {
+      document.getElementById('dev-modal').classList.remove('open');
+    }
+
+    function runDevCustomRhythm() {
+      const raw = document.getElementById('dev-js-input').value.trim();
+      if (!raw) { alert('Paste your custom heartbeat JS code first.'); return; }
+      try {
+        const start = raw.indexOf('{');
+        const end = raw.lastIndexOf('}');
+        if (start === -1 || end === -1 || end <= start) throw new Error('Missing { ... } object in JS code.');
+
+        // Safely evaluates standard JS object literals (even unquoted keys like { name: "...", points: [...] })
+        const data = Function('"use strict"; return (' + raw.slice(start, end + 1) + ');')();
+
+        if (!data || !data.name || !Array.isArray(data.points) || !data.points.length) {
+          throw new Error('Code must include name and a non-empty points array.');
+        }
+
+        const cleanPoints = data.points
+          .map(p => ({
+            x: Math.max(4, Math.min(136, Math.round(Number(p.x) || 0))),
+            y: Math.max(-54, Math.min(54, Math.round(Number(p.y) || 0)))
+          }))
+          .sort((a, b) => a.x - b.x);
+
+        const cr = {
+          key: 'custom_' + Date.now(),
+          name: String(data.name).trim().slice(0, 40),
+          color: /^#[0-9A-Fa-f]{6}$/.test(data.color) ? data.color : '#22C55E',
+          bpm: Math.max(1, Math.min(300, parseInt(data.bpm, 10) || 80)),
+          shockable: !!data.shockable,
+          points: cleanPoints
+        };
+
+        customRhythms.push(cr);
+        persistCustomRhythms();
+        closeDevModal();
+        renderHearts();
+        alert(`Saved "${cr.name}" to app data! Open "Change to..." on any heart to select it.`);
+      } catch (err) {
+        alert('JS Code Error: ' + err.message);
+      }
     }
 
 // END PART 4 OF 5

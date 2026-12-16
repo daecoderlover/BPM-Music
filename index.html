@@ -533,14 +533,6 @@
       if (el) el.textContent = getBpmDisplay(h);
     }
 
-    function toggleDotsMenu(e, id) {
-      e.stopPropagation();
-      document.querySelectorAll('.dots-menu').forEach(m => { if (m.id !== `menu-${id}`) m.classList.remove('open'); });
-      const menu = document.getElementById(`menu-${id}`);
-      if (menu) menu.classList.toggle('open');
-    }
-    document.addEventListener('click', () => document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open')));
-
     function openRhythmModal(id) {
       activeHeartId = id;
       document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
@@ -574,20 +566,21 @@
         { key: 'vfib',        name: 'V-Fib (No BPM)',                         color: '#EF4444' },
         { key: 'aflutter',    name: 'Atrial Flutter (Sawtooth)',              color: '#F97316' },
         { key: 'afib',        name: 'A-Fib (Irregular)',                      color: '#F97316' },
-        { key: 'finevfib',    name: 'Fine VF (Low-Amp, No BPM)',              color: '#EF4444' },  
+        { key: 'finevfib',    name: 'Fine VF (Low-Amp, No BPM)',              color: '#EF4444' },
         { key: 'pea',         name: 'PEA',                                    color: '#EF4444' },
         { key: 'pulselessvt', name: `Pulseless VT (${h.pvtBpm} BPM)`,         color: '#EF4444' }
       ];
 
       document.getElementById('rhythm-options-list').innerHTML =
+        customHtml +
         list.map(opt => `
           <button type="button" class="rhythm-choice" onclick="setHeartRhythm('${opt.key}')">
             <span>${opt.name}</span>
             <span style="width:12px; height:12px; border-radius:50%; background:${opt.color}; display:inline-block;"></span>
           </button>`).join('') +
-        `<button type="button" class="rhythm-choice coming-soon" disabled>
+        `<button type="button" class="rhythm-choice" style="border:1px dashed #38BDF8;" onclick="openCustomRhythmModal()">
           <span>+ Create Custom Rhythm</span>
-          <span class="soon-tag">COMING SOON</span>
+          <span class="soon-tag">BETA</span>
         </button>`;
 
       document.getElementById('rhythm-modal').classList.add('open');
@@ -598,6 +591,19 @@
       if (!h) return;
       clearTimeout(h.cprTimeout);
       h.cprCount = 0;
+
+      const cr = getCustomRhythm(key);
+      if (cr) {
+        h.rhythm = cr.key;
+        h.prevRhythm = cr.key;
+        h.bpm = cr.bpm || 80;
+        h.nextBeatAt = performance.now() + (60000 / h.bpm);
+        saveHearts();
+        closeRhythmModal();
+        renderHearts();
+        return;
+      }
+
       h.rhythm = key;
       h.prevRhythm = key;
       if (key === 'normal') h.bpm = Math.round((h.normMin + h.normMax) / 2);
@@ -609,7 +615,7 @@
       else if (key === 'aflutter') h.bpm = 150;
       else if (key === 'svt') h.bpm = 180;
       else if (key === 'junctional') h.bpm = 50;
-      else if (key === 'torsades') h.bpm = 220; 
+      else if (key === 'torsades') h.bpm = 220;
       else if (key === 'sinusattr' || key === 'pvc') h.bpm = Math.round((h.normMin + h.normMax) / 2);
       else if (key === 'vpaced') h.bpm = 70;
       else if (key === 'agonal') h.bpm = 15;
@@ -619,10 +625,12 @@
       renderHearts();
     }
 
-    // Shock on V-Fib/Fine VF or Pulseless VT -> converts to Asystole first!
     function pressShock(id) {
       const h = hearts.find(item => item.id === id);
-      if (!h || !RHYTHM_META[h.rhythm].shockable) return;
+      if (!h) return;
+      const crObj = getCustomRhythm(h.rhythm);
+      const canShock = crObj ? !!crObj.shockable : RHYTHM_META[h.rhythm]?.shockable;
+      if (!canShock) return;
       playMonitorBeep(1400, 0.22, 'sawtooth', 0.25);
       clearTimeout(h.cprTimeout);
       h.cprCount = 0;
@@ -935,6 +943,189 @@
 
       activeRecorder.start(250);
     }
+    const CR_TEMPLATES = {
+      normal: [
+        { x: 18, y: 0 }, { x: 24, y: -8 }, { x: 30, y: 0 },
+        { x: 41, y: 0 }, { x: 44, y: 7 }, { x: 47, y: -42 }, { x: 51, y: 27 }, { x: 55, y: 0 },
+        { x: 72, y: 0 }, { x: 82, y: -14 }, { x: 92, y: 0 },
+        { x: 102, y: -4 }, { x: 110, y: 0 }
+      ],
+      zombie: [
+        { x: 18, y: 0 }, { x: 24, y: 12 }, { x: 30, y: 0 },
+        { x: 41, y: 0 }, { x: 44, y: 7 }, { x: 47, y: -42 }, { x: 51, y: 27 }, { x: 55, y: 0 },
+        { x: 72, y: 0 }, { x: 82, y: -14 }, { x: 92, y: 0 }
+      ],
+      stelev: [
+        { x: 18, y: 0 }, { x: 24, y: -7 }, { x: 30, y: 0 },
+        { x: 43, y: 6 }, { x: 47, y: -40 }, { x: 52, y: -20 }, { x: 76, y: -22 }, { x: 88, y: -14 }, { x: 98, y: 0 }
+      ],
+      vtach: [
+        { x: 15, y: 0 }, { x: 32, y: -36 }, { x: 52, y: 34 }, { x: 72, y: -36 }, { x: 92, y: 34 }, { x: 112, y: 0 }
+      ],
+      blank: [
+        { x: 35, y: 0 }, { x: 70, y: 0 }, { x: 105, y: 0 }
+      ]
+    };
+
+    let crPoints = [];
+    let crSelectedIdx = -1;
+    let crDragging = false;
+
+    function openCustomRhythmModal() {
+      closeRhythmModal();
+      document.getElementById('cr-name').value = '';
+      document.getElementById('cr-color').value = '#22C55E';
+      document.getElementById('cr-bpm').value = '80';
+      document.getElementById('cr-shockable').checked = false;
+      document.getElementById('cr-template').value = 'normal';
+      applyCustomTemplate('normal');
+      document.getElementById('custom-rhythm-modal').classList.add('open');
+    }
+    function closeCustomRhythmModal() { document.getElementById('custom-rhythm-modal').classList.remove('open'); }
+
+    function applyCustomTemplate(tplKey) {
+      const tpl = CR_TEMPLATES[tplKey] || CR_TEMPLATES.normal;
+      crPoints = tpl.map(p => ({ x: p.x, y: p.y }));
+      crSelectedIdx = 1;
+      if (tplKey === 'zombie') document.getElementById('cr-color').value = '#A855F7';
+      else if (tplKey === 'stelev' || tplKey === 'vtach') document.getElementById('cr-color').value = '#EF4444';
+      else document.getElementById('cr-color').value = '#22C55E';
+      drawCustomEditor();
+    }
+
+    function deleteSelectedCrPoint() {
+      if (crSelectedIdx < 0 || crPoints.length <= 1) return;
+      crPoints.splice(crSelectedIdx, 1);
+      crSelectedIdx = Math.min(crSelectedIdx, crPoints.length - 1);
+      drawCustomEditor();
+    }
+
+    function evalCustomBeatY(t, pts, midY) {
+      if (!pts || !pts.length) return midY;
+      const full = [{ x: 0, y: 0 }, ...pts, { x: 140, y: 0 }];
+      for (let i = 0; i < full.length - 1; i++) {
+        const a = full[i], b = full[i + 1];
+        if (t >= a.x && t <= b.x) {
+          const span = Math.max(0.001, b.x - a.x);
+          const ratio = (t - a.x) / span;
+          const smooth = span > 8 ? (1 - Math.cos(ratio * Math.PI)) / 2 : ratio;
+          return midY + a.y + (b.y - a.y) * smooth;
+        }
+      }
+      return midY;
+    }
+
+    function drawCustomEditor() {
+      const canvas = document.getElementById('cr-editor-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height, midY = h / 2;
+      const color = document.getElementById('cr-color').value || '#22C55E';
+
+      drawMonitorGrid(ctx, w, h);
+
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 6;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let px = 0; px <= w; px += 1) {
+        const t = (px / w) * 140;
+        const py = evalCustomBeatY(t, crPoints, midY);
+        if (px === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      crPoints.forEach((pt, idx) => {
+        const cx = (pt.x / 140) * w;
+        const cy = midY + pt.y;
+        ctx.beginPath();
+        ctx.arc(cx, cy, idx === crSelectedIdx ? 6.5 : 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = idx === crSelectedIdx ? '#FFFFFF' : color;
+        ctx.fill();
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+    }
+
+    (function bindCustomEditorEvents() {
+      const getCoords = (e, canvas) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const t = Math.max(4, Math.min(136, ((clientX - rect.left) / rect.width) * 140));
+        const yOff = Math.max(-54, Math.min(54, ((clientY - rect.top) / rect.height) * canvas.height - (canvas.height / 2)));
+        return { t, yOff };
+      };
+
+      const onDown = (e) => {
+        const canvas = document.getElementById('cr-editor-canvas');
+        if (!canvas || e.target !== canvas) return;
+        e.preventDefault();
+        const { t, yOff } = getCoords(e, canvas);
+        let hit = crPoints.findIndex(p => Math.abs(p.x - t) < 6 && Math.abs(p.y - yOff) < 14);
+        if (hit === -1) {
+          crPoints.push({ x: Math.round(t), y: Math.round(yOff) });
+          crPoints.sort((a, b) => a.x - b.x);
+          hit = crPoints.findIndex(p => p.x === Math.round(t) && p.y === Math.round(yOff));
+        }
+        crSelectedIdx = hit;
+        crDragging = true;
+        drawCustomEditor();
+      };
+
+      const onMove = (e) => {
+        if (!crDragging || crSelectedIdx < 0) return;
+        const canvas = document.getElementById('cr-editor-canvas');
+        if (!canvas) return;
+        e.preventDefault();
+        const { t, yOff } = getCoords(e, canvas);
+        const minX = crSelectedIdx > 0 ? crPoints[crSelectedIdx - 1].x + 2 : 4;
+        const maxX = crSelectedIdx < crPoints.length - 1 ? crPoints[crSelectedIdx + 1].x - 2 : 136;
+        crPoints[crSelectedIdx].x = Math.round(Math.max(minX, Math.min(maxX, t)));
+        crPoints[crSelectedIdx].y = Math.round(yOff);
+        drawCustomEditor();
+      };
+
+      const onUp = () => { crDragging = false; };
+
+      document.addEventListener('mousedown', onDown);
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+      document.addEventListener('touchstart', onDown, { passive: false });
+      document.addEventListener('touchmove', onMove, { passive: false });
+      document.addEventListener('touchend', onUp);
+    })();
+
+    function saveCustomRhythm() {
+      const name = document.getElementById('cr-name').value.trim();
+      if (!name) { alert('Enter a name for your custom rhythm.'); return; }
+      const cr = {
+        key: 'custom_' + Date.now(),
+        name,
+        color: document.getElementById('cr-color').value || '#22C55E',
+        bpm: Math.max(1, parseInt(document.getElementById('cr-bpm').value, 10) || 80),
+        shockable: document.getElementById('cr-shockable').checked,
+        points: crPoints.map(p => ({ x: p.x, y: p.y }))
+      };
+      customRhythms.push(cr);
+      persistCustomRhythms();
+      closeCustomRhythmModal();
+      setHeartRhythm(cr.key);
+    }
+
+    function deleteCustomRhythm(key) {
+      customRhythms = customRhythms.filter(c => c.key !== key);
+      persistCustomRhythms();
+      hearts.forEach(h => { if (h.rhythm === key) { h.rhythm = 'normal'; h.prevRhythm = 'normal'; } });
+      saveHearts();
+      renderHearts();
+      if (activeHeartId) openRhythmModal(activeHeartId);
+    }
+
 // END PART 4 OF 5
 // START PART 5 OF 5: WORKER UPLOAD, STARTUP SCREENS & TRUE BPM ENGINE
     async function uploadRecordedVideo() {
@@ -1236,8 +1427,7 @@
         const x = i * scaleX;
         const y = midY + pt.offsetY;
 
-        if (!drawing || pt.color !== currentSegColor) {
-          if (drawing) ctx.stroke();
+        if (!drawing) {
           ctx.beginPath();
           ctx.strokeStyle = pt.color;
           ctx.shadowColor = pt.color;
@@ -1245,6 +1435,15 @@
           ctx.moveTo(x, y);
           currentSegColor = pt.color;
           drawing = true;
+        } else if (pt.color !== currentSegColor) {
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.strokeStyle = pt.color;
+          ctx.shadowColor = pt.color;
+          ctx.shadowBlur = 7;
+          ctx.moveTo(x, y);
+          currentSegColor = pt.color;
         } else {
           ctx.lineTo(x, y);
         }

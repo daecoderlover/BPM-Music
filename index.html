@@ -209,6 +209,27 @@
         <p>AFib's organized cousin! The upper chambers spin in a 300 BPM loop drawing orange sawtooth waves at 150 BPM. Pick the right treatment before it escalates!</p>
         <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('aflutter_mg')">Play Episode 6</button>
       </div>
+
+      <div class="mg-card">
+        <span class="mg-tag" style="background:rgba(56,189,248,0.2); color:#7DD3FC;">EPISODE 7 • PACEMAKER • NO AUTO CPR</span>
+        <h3>7. V-Paced — Surviving Heart Attack</h3>
+        <p>This guy survived a heart attack, but his ST Elevation and damaged wiring need the right hospital decision—or he drops straight into Semi-Code BLUE!</p>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('vpaced_mg')">Play Episode 7</button>
+      </div>
+
+      <div class="mg-card">
+        <span class="mg-tag" style="background:rgba(34,197,94,0.2); color:#86EFAC;">EPISODE 8 • EXTRA GIANT BEATS • NO AUTO CPR</span>
+        <h3>8. Sinus + PVCs — 3 Coffees &amp; Skipped Beats</h3>
+        <p>On a normal day, a man drinks 3 strong coffees and gets multiple giant extra beats (Sinus + PVCs) on his monitor. Is it harmless, dangerous, or shockable?</p>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('pvc_mg')">Play Episode 8</button>
+      </div>
+
+      <div class="mg-card">
+        <span class="mg-tag" style="background:rgba(255,255,255,0.16); color:#F8FAFC;">EPISODE 9 • REAL-LIFE STORY • NO AUTO CPR</span>
+        <h3>9. Real-Life Asystole Revival — Frozen Flatline</h3>
+        <p>Based on a true medical miracle: a hiker falls into freezing ice water and is pulled out in flatline Asystole (0 BPM). Your choices decide whether he survives!</p>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('asystole_mg')">Play Episode 9</button>
+      </div>
     </div>
 
     <!-- Active Minigame Live Monitor Stage -->
@@ -1420,7 +1441,7 @@
     }
 
     // ==========================================
-    // v1.0 MINIGAMES ENGINE (4 EPISODES • NO AUTO CPR)
+    // v1.0 MINIGAMES ENGINE (ALL EPISODES • NO AUTO CPR)
     // ==========================================
     let mgHeart = null;
     let mgState = null;
@@ -1586,7 +1607,54 @@
             { key: 'C', text: 'C. Start chest compressions (False-Alarm CPR) while he is awake and talking' }
           ]
         );   
-      }
+      } else if (mode === 'vpaced_mg') {
+        mgHeart = {
+          title: 'Heart Attack Survivor (ST Elevation)',
+          normMin: 60, normMax: 100, tachBpm: 130, bachBpm: 45, blockDeg: 2, vtachBpm: 180, pvtBpm: 200,
+          rhythm: 'stelevation', prevRhythm: 'stelevation', bpm: 92,
+          phase: 0, trace: null, cursor: 0, nextBeatAt: performance.now()
+        };
+        mgState = { mode: 'vpaced_mg', cprGood: 0 };
+        renderMgQuestion(
+          'This guy survived heart attack, what should the medical team do next?',
+          [
+            { key: 'A', text: 'A. Give Pacemaker' },
+            { key: 'B', text: 'B. Release from hospital' },
+            { key: 'C', text: 'C. Nothing' }
+          ]
+        );
+      } else if (mode === 'pvc_mg') {
+        mgHeart = {
+          title: 'Coffee Drinker (3 Coffees — Sinus + PVCs)',
+          normMin: 60, normMax: 100, tachBpm: 130, bachBpm: 45, blockDeg: 2, vtachBpm: 180, pvtBpm: 200,
+          rhythm: 'pvc', prevRhythm: 'pvc', bpm: 88,
+          phase: 0, trace: null, cursor: 0, nextBeatAt: performance.now()
+        };
+        mgState = { mode: 'pvc_mg', cprGood: 0 };
+        renderMgQuestion(
+          'A man drinks 3 coffees on a normal day and gets multiple PVCs (extra giant beats with pauses). What is the truth?',
+          [
+            { key: 'A', text: 'A. It\'s Harmless for now...' },
+            { key: 'B', text: 'B. It\'s Harmless forever!' },
+            { key: 'C', text: 'C. Shock it!' }
+          ]
+        );
+      } else if (mode === 'asystole_mg') {
+        mgHeart = {
+          title: 'Real-Life Ice Water Hiker (Asystole — 0 BPM)',
+          normMin: 60, normMax: 100, tachBpm: 130, bachBpm: 45, blockDeg: 2, vtachBpm: 180, pvtBpm: 200,
+          rhythm: 'asystole', prevRhythm: 'asystole', bpm: 0,
+          phase: 0, trace: null, cursor: 0, nextBeatAt: performance.now()
+        };
+        mgState = { mode: 'asystole_mg', cprGood: 0 };
+        renderMgQuestion(
+          'Real-life case: A hiker pulled from freezing ice water is in flatline Asystole (0 BPM). Remember: "Nobody is dead until they are warm and dead!" What do you do?',
+          [
+            { key: 'A', text: 'A. Give up immediately because the monitor shows flatline (Asystole)' },
+            { key: 'B', text: 'B. Start continuous Manual CPR (100–110 BPM) + Adrenaline while rewarming him' },
+            { key: 'C', text: 'C. Shock the flatline over and over without CPR' }
+          ]
+        );
 
       updateMgMonitorUI();
     }
@@ -1822,7 +1890,91 @@
           renderMgResusConsole('Never perform CPR on an awake patient with a pulse! Compressing on the T-wave triggered R-on-T V-Fib! Deliver ⚡ SHOCK first, then pump Manual CPR (100–110 BPM)!');
         }
       }
-    }
+
+      // EPISODE 7: V-PACED — SURVIVING HEART ATTACK (WITH INLINE SEMI-CODE BLUE ON B & C)
+      else if (mgState.mode === 'vpaced_mg') {
+        if (choice === 'A') {
+          mgHeart.rhythm = 'vpaced';
+          mgHeart.prevRhythm = 'vpaced';
+          mgHeart.bpm = 70;
+          updateMgMonitorUI();
+          playMonitorBeep(880, 0.14, 'sine', 0.18);
+          renderMgResult(
+            true,
+            'Healed to V-Paced (70 BPM) — Pacemaker Spikes Active!',
+            'Implanting a pacemaker healed the damaged heart-attack wiring—converting dangerous red ST Elevation into a steady, protective cyan V-Paced rhythm at 70 BPM!'
+          );
+        } else if (choice === 'B') {
+          mgHeart.rhythm = 'vfib';
+          mgHeart.prevRhythm = 'vfib';
+          mgHeart.bpm = 0;
+          updateMgMonitorUI();
+          playMonitorBeep(360, 0.22, 'sawtooth', 0.22);
+          renderMgResusConsole('Releasing him early without a pacemaker caused sudden V-Fib cardiac arrest! Deliver ⚡ SHOCK first, then pump Manual CPR (100–110 BPM) + 💉 Adrenaline!');
+        } else if (choice === 'C') {
+          mgHeart.rhythm = 'vfib';
+          mgHeart.prevRhythm = 'vfib';
+          mgHeart.bpm = 0;
+          updateMgMonitorUI();
+          playMonitorBeep(360, 0.22, 'sawtooth', 0.22);
+          renderMgResusConsole('Doing nothing let his damaged heart-attack wiring crash into V-Fib! Deliver ⚡ SHOCK first, then pump Manual CPR (100–110 BPM) + 💉 Adrenaline!');
+        }
+      }
+
+      // EPISODE 8: SINUS + PVCs — 3 COFFEES
+      else if (mgState.mode === 'pvc_mg') {
+        if (choice === 'A') {
+          mgHeart.rhythm = 'normal';
+          mgHeart.prevRhythm = 'normal';
+          mgHeart.bpm = 76;
+          updateMgMonitorUI();
+          playMonitorBeep(880, 0.14, 'sine', 0.18);
+          renderMgResult(
+            true,
+            'Correct! Harmless for Now — Cut Back on Caffeine & Watch for Warning Signs!',
+            'Occasional caffeine-triggered PVCs are harmless for now, so cutting back on coffee returns him to Normal Sinus (76 BPM). However, frequent escalating PVCs paired with chest pain, dizziness, or fainting are warning signs of heart attacks or cardiac arrest!'
+          );
+        } else if (choice === 'B') {
+          mgHeart.rhythm = 'stelevation';
+          mgHeart.prevRhythm = 'stelevation';
+          mgHeart.bpm = 114;
+          updateMgMonitorUI();
+          playMonitorBeep(380, 0.2, 'sawtooth', 0.2);
+          renderMgResult(
+            false,
+            'Days Later, He Got a Heart Attack (ST Elevation)!',
+            'Assuming PVCs are harmless forever caused him to ignore worsening warning signs—leading days later into a blocked artery and red ST Elevation heart attack!'
+          );
+        } else if (choice === 'C') {
+          playMonitorBeep(320, 0.14, 'square', 0.2);
+          setTimeout(() => playMonitorBeep(240, 0.22, 'square', 0.2), 160);
+          alert('NO SHOCK ADVISED: Cannot shock Sinus + PVCs! He is awake with a normal pulse—never shock a beating Sinus + PVC rhythm!');
+        }
+      }
+
+      // EPISODE 9: REAL-LIFE ASYSTOLE REVIVAL
+      else if (mgState.mode === 'asystole_mg') {
+        if (choice === 'A') {
+          playMonitorBeep(220, 0.35, 'sine', 0.2);
+          renderMgResult(
+            false,
+            'He Didn\'t Survive — Giving Up Too Soon on Hypothermic Asystole!',
+            'In real-life cold-water rescues, deep hypothermia protects the brain from oxygen loss for over 30 minutes! Declaring death before rewarming and CPR ended a completely savable life.'
+          );
+        } else if (choice === 'B') {
+          mgHeart.rhythm = 'vfib';
+          mgHeart.prevRhythm = 'vfib';
+          mgHeart.bpm = 0;
+          updateMgMonitorUI();
+          playMonitorBeep(1100, 0.14, 'sawtooth', 0.18);
+          renderMgResusConsole('Real-life miracle in progress! Rewarming + Adrenaline woke his frozen flatline into V-Fib! Deliver ⚡ SHOCK now, then pump Manual CPR (100–110 BPM) to restore Normal Sinus!');
+        } else if (choice === 'C') {
+          playMonitorBeep(320, 0.14, 'square', 0.2);
+          setTimeout(() => playMonitorBeep(240, 0.22, 'square', 0.2), 160);
+          alert('NO SHOCK ADVISED: Shocking flatline (Asystole) does nothing! Pick Option B to start Manual CPR + Adrenaline & rewarming first.');
+        }
+      }
+
 
     function mgPressShock() {
       if (!mgHeart) return;

@@ -144,7 +144,11 @@
     <div class="app-title">BPM MUSIC</div>
     <div class="header-btns">
       <button type="button" class="btn-mute" id="audio-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
-      <button type="button" class="btn-primary" onclick="openCreateModal()">+ Create Heart</button>
+      <button type="button" class="btn-primary" id="header-create-btn" onclick="openCreateModal()">+ Create Heart</button>
+    </div>
+    <div class="nav-tabs">
+      <button type="button" class="nav-tab active" id="tab-monitor" onclick="switchMainView('monitor')">Monitor</button>
+      <button type="button" class="nav-tab" id="tab-minigames" onclick="switchMainView('minigames')">🎮 Minigames</button>
     </div>
   </header>
 

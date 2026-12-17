@@ -102,6 +102,18 @@
     .rhythm-choice { width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 7px; border-radius: 9px; background: #1E293B; border: 1px solid rgba(255,255,255,0.1); color: #F8FAFC; font-size: 13.5px; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
     .rhythm-choice.coming-soon { opacity: 0.6; cursor: not-allowed; border-style: dashed; }
     .soon-tag { font-size: 10px; background: rgba(56, 189, 248, 0.2); color: #38BDF8; padding: 2px 7px; border-radius: 999px; }
+    /* v1.0 Minigames View Styles */
+    .nav-tabs { display: flex; gap: 6px; background: #020617; padding: 4px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.25); }
+    .nav-tab { background: none; border: none; color: #94A3B8; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 7px; cursor: pointer; }
+    .nav-tab.active { background: #2563EB; color: #FFFFFF; }
+    .mg-card { background: #0F172A; border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 16px; padding: 18px; margin-bottom: 16px; }
+    .mg-card h3 { font-size: 17px; color: #F8FAFC; margin-bottom: 6px; }
+    .mg-card p { font-size: 13px; color: #CBD5E1; line-height: 1.5; margin-bottom: 12px; }
+    .mg-tag { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(239,68,68,0.2); color: #FCA5A5; margin-bottom: 8px; }
+    .mg-choice { width: 100%; text-align: left; padding: 12px 14px; margin-bottom: 8px; border-radius: 10px; background: #1E293B; border: 1px solid rgba(255,255,255,0.14); color: #F8FAFC; font-size: 13.5px; font-weight: 600; cursor: pointer; line-height: 1.4; }
+    .mg-choice:hover { border-color: #38BDF8; background: rgba(56, 189, 248, 0.14); }
+    .mg-action-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .mg-act-btn { padding: 14px 8px; border-radius: 11px; border: none; font-size: 13.5px; font-weight: 800; cursor: pointer; color: #FFF; }
   </style>
 </head>
 <!-- === END PART 1 OF 5 === -->
@@ -144,6 +156,68 @@
     </div>
     <div id="hearts-grid" class="hearts-grid"></div>
   </main>
+  <!-- Minigames Workspace (v1.0 — Rhythm Locked, NO Auto CPR) -->
+  <section id="minigames-view" style="display:none; max-width:720px; margin:0 auto; padding:22px 16px 80px;">
+    <div id="mg-lobby">
+      <div style="margin-bottom:16px;">
+        <h2 style="font-family:'Orbitron',monospace; font-size:19px; color:#38BDF8; margin-bottom:4px;">EMERGENCY MINIGAMES</h2>
+        <p style="font-size:13px; color:#94A3B8;">Rhythm controls are locked to your choices. <strong>NO AUTO CPR</strong> — keep Manual CPR at <strong>100–110 BPM</strong>!</p>
+      </div>
+
+      <div class="mg-card">
+        <span class="mg-tag">EPISODE 1 • NO AUTO CPR</span>
+        <h3>1. Heartburn Feeling — Actually Heart Attack</h3>
+        <p>POV: You and your friend are in school about to sleep, but are doomscrolling instead since you cannot sleep, but your teacher is waking up, so you and your friend pretend to sleep, but she said "Why do I have a Heartburn", but you and your friend know Code Blue, from TikTok shorts, so you peek and the teacher's body is grey and sweaty, what happens next depends on choices by you on A, B and even C, NO AUTO CPR.</p>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('heartburn')">Play Episode 1</button>
+      </div>
+
+      <div class="mg-card">
+        <span class="mg-tag">EPISODE 2 • SEQUEL • NO AUTO CPR</span>
+        <h3>2. Code Blue, Code BLUE!!!</h3>
+        <p>Cardiac Arrest, CPR &amp; Shock for V-Fib, Torsades &amp; Pulseless VT or CPR only for most rhythms or CPR &amp; Adrenaline for Asystole.</p>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('codeblue')">Play Episode 2</button>
+      </div>
+
+      <div class="mg-card">
+        <span class="mg-tag">EPISODE 3 • NO AUTO CPR</span>
+        <h3>3. Bro has Stroke because of Afib</h3>
+        <p>Your partner in your house says he has uneven fast heartbeats, his smartwatch says Afib, he does not know that, later that day, he got a stroke, call now or don't call, your choice.</p>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('stroke')">Play Episode 3</button>
+      </div>
+
+      <div class="mg-card">
+        <span class="mg-tag">EPISODE 4 • FRANCE 🇫🇷 • NO AUTO CPR</span>
+        <h3>4. Almost V-Tach!!! Fight or Flight</h3>
+        <p>A 12 yrs old in France is scared of almost everything, he is in 173 BPM, if he gets scared one more time or runs, he will not just be Panic Attack, worse, V-Tach!</p>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('fightorflight')">Play Episode 4</button>
+      </div>
+    </div>
+
+    <!-- Active Minigame Live Monitor Stage -->
+    <div id="mg-stage" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <button type="button" class="btn-mute" onclick="exitMinigame()">← Back to Minigames</button>
+        <span style="font-size:11px; font-weight:800; color:#FACC15; background:rgba(234,179,8,0.16); padding:4px 10px; border-radius:999px;">🔒 RHYTHM LOCKED • NO AUTO CPR</span>
+      </div>
+
+      <div class="heart-card" id="mg-monitor-card" style="margin-bottom:14px;">
+        <div class="card-header">
+          <div>
+            <div class="heart-name" id="mg-patient-name">Patient Monitor</div>
+            <span class="rhythm-badge" id="mg-rhythm-badge">ST Elevation</span>
+          </div>
+          <div>
+            <div class="bpm-readout" id="mg-bpm-val">95</div>
+            <div class="bpm-sub">BPM</div>
+          </div>
+        </div>
+        <canvas class="ecg-canvas" id="mg-ecg-canvas" width="360" height="115"></canvas>
+        <div style="font-size:11.5px; color:#94A3B8; text-align:center;">Manual rhythm switcher disabled — your choices &amp; actions decide the ECG!</div>
+      </div>
+
+      <div class="mg-card" id="mg-prompt-box"></div>
+    </div>
+  </section>
 
   <!-- Developer Section Modal (Long-Press Blank Screen) -->
   <div id="dev-modal" class="modal-backdrop" onclick="closeDevModal()">
@@ -1325,6 +1399,382 @@
       } catch (err) {
         alert('JS Code Error: ' + err.message);
       }
+    }
+
+    // ==========================================
+    // v1.0 MINIGAMES ENGINE (4 EPISODES • NO AUTO CPR)
+    // ==========================================
+    let mgHeart = null;
+    let mgState = null;
+
+    function switchMainView(view) {
+      const isMg = view === 'minigames';
+      document.querySelector('main').style.display = isMg ? 'none' : 'block';
+      document.getElementById('header-create-btn').style.display = isMg ? 'none' : 'inline-block';
+      document.getElementById('minigames-view').style.display = isMg ? 'block' : 'none';
+      document.getElementById('tab-monitor').classList.toggle('active', !isMg);
+      document.getElementById('tab-minigames').classList.toggle('active', isMg);
+      if (!isMg) exitMinigame();
+    }
+
+    function exitMinigame() {
+      if (mgHeart) clearTimeout(mgHeart.cprTimeout);
+      mgHeart = null;
+      mgState = null;
+      document.getElementById('mg-stage').style.display = 'none';
+      document.getElementById('mg-lobby').style.display = 'block';
+    }
+
+    function updateMgMonitorUI() {
+      if (!mgHeart) return;
+      const color = getHeartColor(mgHeart);
+      document.getElementById('mg-monitor-card').style.borderColor = color + '55';
+      document.getElementById('mg-patient-name').textContent = mgHeart.title;
+      const badge = document.getElementById('mg-rhythm-badge');
+      badge.textContent = getHeartLabel(mgHeart);
+      badge.style.color = color;
+      const bpmEl = document.getElementById('mg-bpm-val');
+      bpmEl.textContent = getBpmDisplay(mgHeart);
+      bpmEl.style.color = color;
+    }
+
+    function startMinigame(mode) {
+      ensureAudio();
+      document.getElementById('mg-lobby').style.display = 'none';
+      document.getElementById('mg-stage').style.display = 'block';
+
+      if (mode === 'heartburn') {
+        mgHeart = {
+          title: 'School Teacher (Grey & Sweaty)',
+          normMin: 60, normMax: 100, tachBpm: 130, bachBpm: 45, blockDeg: 2, vtachBpm: 180, pvtBpm: 200,
+          rhythm: 'stelevation', prevRhythm: 'stelevation', bpm: 96,
+          phase: 0, trace: null, cursor: 0, nextBeatAt: performance.now()
+        };
+        mgState = { mode: 'heartburn', cprGood: 0 };
+        renderMgQuestion(
+          'Teacher says she has Heartburn, what would you do?',
+          [
+            { key: 'A', text: 'A. Call Emergency & Chew Aspirin' },
+            { key: 'B', text: 'B. Give antacids and wait for it to pass' },
+            { key: 'C', text: 'C. Drive her to hospital' }
+          ]
+        );
+      } else if (mode === 'codeblue') {
+        mgHeart = {
+          title: 'Teacher — Hospital Ward (Cardiac Arrest)',
+          normMin: 60, normMax: 100, tachBpm: 130, bachBpm: 45, blockDeg: 2, vtachBpm: 180, pvtBpm: 200,
+          rhythm: 'vfib', prevRhythm: 'vfib', bpm: 0,
+          phase: 0, trace: null, cursor: 0, nextBeatAt: performance.now()
+        };
+        mgState = { mode: 'codeblue', cprGood: 0 };
+        renderMgQuestion(
+          'The teacher in the hospital who got a heart attack yesterday suddenly goes into V-Fib! There are three visitors and a nurse, what would you do?',
+          [
+            { key: 'A', text: 'A. Cry like everyone\'s hopeless, giving up' },
+            { key: 'B', text: 'B. Teamwork: one gets AED, one CPR and one says CODE BLUE to alert every doctor' },
+            { key: 'C', text: 'C. Say "It\'s normal, just sleeping!"' }
+          ]
+        );
+      } else if (mode === 'stroke') {
+        mgHeart = {
+          title: 'Partner at Home (Smartwatch: AFib → Stroke)',
+          normMin: 60, normMax: 100, tachBpm: 130, bachBpm: 45, blockDeg: 2, vtachBpm: 180, pvtBpm: 200,
+          rhythm: 'afib', prevRhythm: 'afib', bpm: 142,
+          phase: 0, trace: null, cursor: 0, nextBeatAt: performance.now()
+        };
+        mgState = { mode: 'stroke', cprGood: 0 };
+        renderMgQuestion(
+          'His smartwatch showed uneven fast heartbeats (AFib) earlier, and now his face droops and speech slurs from a stroke! What do you do?',
+          [
+            { key: 'A', text: 'A. Don\'t worry, calm means no stroke!' },
+            { key: 'B', text: 'B. Call now before dead cells start spreading' },
+            { key: 'C', text: 'C. Drive him to Hospital' }
+          ]
+        );
+      } else if (mode === 'fightorflight') {
+        mgHeart = {
+          title: 'French Kid (12 yrs old — Panic at 173 BPM)',
+          normMin: 60, normMax: 100, tachBpm: 130, bachBpm: 45, blockDeg: 2, vtachBpm: 180, pvtBpm: 200,
+          rhythm: 'tach', prevRhythm: 'tach', bpm: 173,
+          phase: 0, trace: null, cursor: 0, nextBeatAt: performance.now()
+        };
+        mgState = { mode: 'fightorflight', cprGood: 0 };
+        renderMgQuestion(
+          'He is in France at 173 BPM — one more scare or sprint pushes him past 180 BPM into V-Tach! What do you do?',
+          [
+            { key: 'A', text: 'A. Yell "BOO!" or tell him to run away fast' },
+            { key: 'B', text: 'B. Sit him down & guide slow deep breathing (Vagus Nerve Calm)' },
+            { key: 'C', text: 'C. Give him an energy drink / adrenaline shot' }
+          ]
+        );
+      }
+
+      updateMgMonitorUI();
+    }
+
+    function renderMgQuestion(questionText, choices) {
+      document.getElementById('mg-prompt-box').innerHTML = `
+        <h3 style="margin-bottom:12px;">${questionText}</h3>
+        ${choices.map(c => `<button type="button" class="mg-choice" onclick="handleMgChoice('${c.key}')">${c.text}</button>`).join('')}
+      `;
+    }
+
+    function renderMgResusConsole(instructionText) {
+      const good = mgState ? (mgState.cprGood || 0) : 0;
+      document.getElementById('mg-prompt-box').innerHTML = `
+        <h3 style="color:#FACC15; margin-bottom:6px;">🚨 CODE BLUE — MANUAL RESUSCITATION</h3>
+        <p style="margin-bottom:8px;">${instructionText}</p>
+        <div style="font-size:12.5px; font-weight:700; color:#38BDF8; margin-bottom:8px;">
+          Good Manual Compressions (100–110 BPM): <span id="mg-cpr-progress">${good}</span> / 8 • NO AUTO CPR
+        </div>
+        <div class="mg-action-bar">
+          <button type="button" class="mg-act-btn" style="background:#CA8A04;" onclick="mgPressCpr()">👐 CPR (100–110)</button>
+          <button type="button" class="mg-act-btn" style="background:#DC2626;" onclick="mgPressShock()">⚡ SHOCK</button>
+          <button type="button" class="mg-act-btn" style="background:#EA580C;" onclick="mgPressAdrenaline()">💉 ADRENALINE</button>
+        </div>
+      `;
+    }
+
+    function renderMgResult(won, title, explanation, nextEpisodeKey = null) {
+      document.getElementById('mg-prompt-box').innerHTML = `
+        <h3 style="color:${won ? '#22C55E' : '#EF4444'}; margin-bottom:8px;">${won ? '✅ ' : '💀 '}${title}</h3>
+        <p>${explanation}</p>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button type="button" class="btn-mute" style="flex:1;" onclick="startMinigame('${mgState.mode}')">Retry Episode</button>
+          ${nextEpisodeKey
+            ? `<button type="button" class="btn-primary" style="flex:1;" onclick="startMinigame('${nextEpisodeKey}')">Next: Episode 2 (Code Blue) →</button>`
+            : `<button type="button" class="btn-primary" style="flex:1;" onclick="exitMinigame()">All Minigames</button>`}
+        </div>
+      `;
+    }
+
+    function handleMgChoice(choice) {
+      if (!mgState || !mgHeart) return;
+
+      // EPISODE 1: HEARTBURN FEELING -> HEART ATTACK
+      if (mgState.mode === 'heartburn') {
+        if (choice === 'A') {
+          playMonitorBeep(980, 0.14, 'sine', 0.18);
+          renderMgResult(
+            true,
+            'Saved! She Reached the Hospital Alive!',
+            'Grey skin, sweating, and "heartburn" were classic ST-Elevation heart attack signs! Calling emergency services right away and chewing aspirin slowed the clot until paramedics arrived—unlocking Episode 2 in the hospital!',
+            'codeblue'
+          );
+        } else if (choice === 'B') {
+          mgHeart.rhythm = 'vfib';
+          mgHeart.prevRhythm = 'vfib';
+          mgHeart.bpm = 0;
+          updateMgMonitorUI();
+          playMonitorBeep(360, 0.2, 'sawtooth', 0.22);
+          renderMgResusConsole('Antacids did nothing for a blocked coronary artery! Her ST Elevation collapsed into V-Fib! ⚡ Shock first, then pump Manual CPR (100–110 BPM) + 💉 Adrenaline!');
+        } else if (choice === 'C') {
+          mgHeart.rhythm = 'pulselessvt';
+          mgHeart.prevRhythm = 'pulselessvt';
+          mgHeart.bpm = 200;
+          updateMgMonitorUI();
+          playMonitorBeep(360, 0.2, 'sawtooth', 0.22);
+          renderMgResusConsole('While driving, she collapsed into Pulseless VT with no ambulance crew! Pull over: ⚡ Shock first, then pump Manual CPR (100–110 BPM)!');
+        }
+      }
+
+      // EPISODE 2: CODE BLUE, CODE BLUE!!!
+      else if (mgState.mode === 'codeblue') {
+        if (choice === 'A') {
+          mgHeart.rhythm = 'asystole';
+          mgHeart.prevRhythm = 'asystole';
+          mgHeart.bpm = 0;
+          updateMgMonitorUI();
+          playMonitorBeep(220, 0.35, 'sine', 0.2);
+          renderMgResult(
+            false,
+            'Flatline (Asystole) — Giving Up Cost Crucial Minutes',
+            'Never freeze or give up during V-Fib! Every minute without CPR and defibrillation drops survival by ~10%. Always shout CODE BLUE, grab the AED, and start compressions at 100–110 BPM.'
+          );
+        } else if (choice === 'B') {
+          playMonitorBeep(920, 0.12, 'sine', 0.18);
+          renderMgResusConsole('Awesome teamwork! The AED is on her chest showing V-Fib. Deliver ⚡ SHOCK, then pump Manual CPR at 100–110 BPM (and 💉 Adrenaline if flatline)!');
+        } else if (choice === 'C') {
+          mgHeart.rhythm = 'asystole';
+          mgHeart.prevRhythm = 'asystole';
+          mgHeart.bpm = 0;
+          updateMgMonitorUI();
+          playMonitorBeep(220, 0.35, 'sine', 0.2);
+          renderMgResult(
+            false,
+            'Flatline (Asystole) — That Was Cardiac Arrest, Not Sleep!',
+            'Unresponsive with V-Fib on the monitor is sudden cardiac arrest. Waiting turned shockable V-Fib into unshockable Asystole.'
+          );
+        }
+      }
+
+      // EPISODE 3: BRO HAS STROKE BECAUSE OF AFIB
+      else if (mgState.mode === 'stroke') {
+        if (choice === 'A') {
+          mgHeart.rhythm = 'agonal';
+          mgHeart.prevRhythm = 'agonal';
+          mgHeart.bpm = 16;
+          updateMgMonitorUI();
+          playMonitorBeep(240, 0.28, 'sawtooth', 0.2);
+          renderMgResult(
+            false,
+            'Massive Brain Damage — "Time is Brain!"',
+            'AFib lets blood pool and form clots in the heart that travel straight to the brain. Waiting because he looked "calm" let millions of brain cells die every minute.'
+          );
+        } else if (choice === 'B') {
+          mgHeart.rhythm = 'normal';
+          mgHeart.prevRhythm = 'normal';
+          mgHeart.bpm = 78;
+          updateMgMonitorUI();
+          playMonitorBeep(980, 0.14, 'sine', 0.18);
+          renderMgResult(
+            true,
+            'Brain Saved! Clot-Busting Treatment Reached in Time!',
+            'Calling emergency services immediately alerted the stroke team before permanent brain cell death spread—and doctors controlled his AFib rhythm safely!'
+          );
+        } else if (choice === 'C') {
+          mgHeart.rhythm = 'pea';
+          mgHeart.prevRhythm = 'pea';
+          mgHeart.bpm = 65;
+          updateMgMonitorUI();
+          playMonitorBeep(360, 0.2, 'sawtooth', 0.22);
+          renderMgResusConsole('Driving him yourself delayed stroke activation and he went into PEA arrest on the road! Pump Manual CPR (100–110 BPM) + 💉 Adrenaline now!');
+        }
+      }
+
+      // EPISODE 4: ALMOST V-TACH!!! FIGHT OR FLIGHT (FRANCE)
+      else if (mgState.mode === 'fightorflight') {
+        if (choice === 'A') {
+          mgHeart.rhythm = 'pulselessvt';
+          mgHeart.prevRhythm = 'pulselessvt';
+          mgHeart.bpm = 205;
+          updateMgMonitorUI();
+          playMonitorBeep(360, 0.22, 'sawtooth', 0.22);
+          renderMgResusConsole('Fight-or-flight surge pushed 173 BPM past 180 into Pulseless V-Tach! Deliver ⚡ SHOCK first, then pump Manual CPR (100–110 BPM)!');
+        } else if (choice === 'B') {
+          mgHeart.rhythm = 'normal';
+          mgHeart.prevRhythm = 'normal';
+          mgHeart.bpm = 84;
+          updateMgMonitorUI();
+          playMonitorBeep(980, 0.14, 'sine', 0.18);
+          renderMgResult(
+            true,
+            'Crisis Averted! Vagus Nerve Calmed His Heart!',
+            'Sitting down and taking slow, extended-exhale breaths stimulated his vagus nerve, dropping 173 BPM safely back down to 84 BPM Normal Sinus Rhythm without crossing the 180 BPM V-Tach line!'
+          );
+        } else if (choice === 'C') {
+          mgHeart.rhythm = 'torsades';
+          mgHeart.prevRhythm = 'torsades';
+          mgHeart.bpm = 225;
+          updateMgMonitorUI();
+          playMonitorBeep(360, 0.24, 'sawtooth', 0.24);
+          renderMgResusConsole('Sacrebleu! The stimulant overloaded his French heart into twisting Torsades de Pointes (225 BPM)! Deliver ⚡ SHOCK first, then pump Manual CPR (100–110 BPM)!');
+        }
+      }
+    }
+
+    function mgPressShock() {
+      if (!mgHeart) return;
+      if (mgHeart.rhythm === 'asystole') {
+        playMonitorBeep(320, 0.14, 'square', 0.2);
+        setTimeout(() => playMonitorBeep(240, 0.22, 'square', 0.2), 160);
+        alert('NO SHOCK ADVISED: Asystole (flatline) cannot be shocked! Use 💉 Adrenaline + Manual CPR (100–110 BPM).');
+        return;
+      }
+      if (!RHYTHM_META[mgHeart.rhythm]?.shockable) {
+        alert('Not a shockable rhythm! Use Manual CPR (100–110 BPM) + 💉 Adrenaline.');
+        return;
+      }
+      playMonitorBeep(1400, 0.22, 'sawtooth', 0.25);
+      mgHeart.shockSpike = 4;
+      mgHeart.rhythm = 'asystole';
+      mgHeart.prevRhythm = 'asystole';
+      mgHeart.bpm = 0;
+      mgState.cprGood = 0;
+      updateMgMonitorUI();
+      renderMgResusConsole('Shock delivered! Now pump Manual CPR at 100–110 BPM (and give 💉 Adrenaline) to restart a Normal Sinus pulse!');
+    }
+
+    function mgPressAdrenaline() {
+      if (!mgHeart) return;
+      if (mgHeart.rhythm === 'asystole') {
+        mgHeart.rhythm = Math.random() < 0.6 ? 'pea' : 'vfib';
+        mgHeart.prevRhythm = mgHeart.rhythm;
+        mgHeart.bpm = mgHeart.rhythm === 'pea' ? 75 : 0;
+        playMonitorBeep(1100, 0.14, 'sawtooth', 0.18);
+        updateMgMonitorUI();
+        renderMgResusConsole(mgHeart.rhythm === 'vfib'
+          ? 'Adrenaline woke the heart into V-Fib! Deliver ⚡ SHOCK now!'
+          : 'Adrenaline triggered PEA ("the liar" — wave on screen, no pulse)! Keep pumping Manual CPR at 100–110 BPM!');
+        return;
+      }
+      if (mgHeart.rhythm === 'pea') {
+        playMonitorBeep(1050, 0.12, 'sine', 0.18);
+        mgState.cprGood = (mgState.cprGood || 0) + 2;
+        const prog = document.getElementById('mg-cpr-progress');
+        if (prog) prog.textContent = mgState.cprGood;
+        if (mgState.cprGood >= 8) {
+          mgHeart.rhythm = 'normal';
+          mgHeart.prevRhythm = 'normal';
+          mgHeart.bpm = 76;
+          updateMgMonitorUI();
+          playMonitorBeep(980, 0.16, 'sine', 0.2);
+          renderMgResult(true, 'ROSC Achieved — Normal Sinus Rhythm Restored!', 'Your Manual CPR (100–110 BPM) + Adrenaline brought back a strong, steady pulse!');
+        }
+        return;
+      }
+      playMonitorBeep(520, 0.1, 'triangle', 0.15);
+    }
+
+    function mgPressCpr() {
+      if (!mgHeart || !mgState) return;
+      const now = performance.now();
+      if (mgHeart.rhythm !== 'cpr') {
+        mgHeart.prevRhythm = mgHeart.rhythm;
+        mgHeart.lastCprTap = 0;
+        mgHeart.cprRate = 0;
+        mgHeart.rhythm = 'cpr';
+      }
+      if (mgHeart.lastCprTap > 0) {
+        const deltaMs = Math.max(120, now - mgHeart.lastCprTap);
+        mgHeart.cprRate = Math.min(300, Math.round(60000 / deltaMs));
+      } else {
+        mgHeart.cprRate = 105;
+      }
+      mgHeart.lastCprTap = now;
+      mgHeart.cprPulseStart = now;
+
+      if (mgHeart.cprRate >= 100 && mgHeart.cprRate <= 115) {
+        mgState.cprGood = (mgState.cprGood || 0) + 1;
+        playMonitorBeep(240, 0.08, 'triangle', 0.22);
+      } else if (mgHeart.cprRate > 115) {
+        playMonitorBeep(140, 0.07, 'sawtooth', 0.18);
+      } else {
+        playMonitorBeep(180, 0.08, 'triangle', 0.16);
+      }
+
+      updateMgMonitorUI();
+      const prog = document.getElementById('mg-cpr-progress');
+      if (prog) prog.textContent = mgState.cprGood;
+
+      clearTimeout(mgHeart.cprTimeout);
+      mgHeart.cprTimeout = setTimeout(() => {
+        if (!mgHeart || !mgState) return;
+        const canRecover = ['asystole', 'pea'].includes(mgHeart.prevRhythm);
+        if (canRecover && mgState.cprGood >= 8) {
+          mgHeart.rhythm = 'normal';
+          mgHeart.prevRhythm = 'normal';
+          mgHeart.bpm = 78;
+          mgHeart.cprRate = 0;
+          updateMgMonitorUI();
+          playMonitorBeep(980, 0.16, 'sine', 0.2);
+          renderMgResult(true, 'ROSC Achieved — Patient Saved!', 'You kept Manual CPR right in the 100–110 BPM sweet spot and restored Normal Sinus Rhythm without Auto CPR!');
+        } else {
+          mgHeart.rhythm = mgHeart.prevRhythm;
+          mgHeart.cprRate = 0;
+          updateMgMonitorUI();
+        }
+      }, 1050);
     }
 
 // END PART 4 OF 5

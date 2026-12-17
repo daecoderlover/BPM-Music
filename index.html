@@ -195,6 +195,20 @@
         <p>A 12 yrs old in France is scared of almost everything, he is in 173 BPM, if he gets scared one more time or runs, he will not just be Panic Attack, worse, V-Tach!</p>
         <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('fightorflight')">Play Episode 4</button>
       </div>
+
+      <div class="mg-card">
+        <span class="mg-tag" style="background:rgba(34,197,94,0.2); color:#86EFAC;">EPISODE 5 • EXERCISE &amp; RECOVERY • NO AUTO CPR</span>
+        <h3>5. Workout Mode — Sinus Exercise (150 BPM) &amp; Resting</h3>
+        <p>Starts in healthy Sinus Arrhythmia, then shifts into green Sinus Exercise as "1 hour of walking and running later..." pushes your heart to 150 BPM. What happens next depends on your A, B, or C choice!</p>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('exercise_mg')">Play Episode 5</button>
+      </div>
+
+      <div class="mg-card">
+        <span class="mg-tag" style="background:rgba(249,115,22,0.2); color:#FDBA74;">EPISODE 6 • AFIB'S COUSIN • NO AUTO CPR</span>
+        <h3>6. Atrial Flutter — Sawtooth Waves &amp; Treatments</h3>
+        <p>AFib's organized cousin! The upper chambers spin in a 300 BPM loop drawing orange sawtooth waves at 150 BPM. Pick the right treatment before it escalates!</p>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="startMinigame('aflutter_mg')">Play Episode 6</button>
+      </div>
     </div>
 
     <!-- Active Minigame Live Monitor Stage -->
@@ -1511,6 +1525,67 @@
             { key: 'C', text: 'C. Give him an energy drink / adrenaline shot' }
           ]
         );
+      } else if (mode === 'exercise_mg') {
+        mgHeart = {
+          title: 'Runner — Warming Up (Sinus Arrhythmia)',
+          normMin: 60, normMax: 100, tachBpm: 130, bachBpm: 45, blockDeg: 2, vtachBpm: 180, pvtBpm: 200,
+          rhythm: 'sinusattr', prevRhythm: 'sinusattr', bpm: 78,
+          phase: 0, trace: null, cursor: 0, nextBeatAt: performance.now()
+        };
+        mgState = { mode: 'exercise_mg', cprGood: 0, introTimer: null };
+        updateMgMonitorUI();
+
+        document.getElementById('mg-prompt-box').innerHTML = `
+          <h3 style="color:#22C55E; margin-bottom:8px;">🏃 Starting Warm-Up...</h3>
+          <p id="mg-ex-status" style="font-size:14px; font-weight:700; color:#38BDF8;">Breathing steady in Sinus Arrhythmia (78 BPM)...</p>
+        `;
+
+        setTimeout(() => {
+          if (!mgHeart || !mgState || mgState.mode !== 'exercise_mg') return;
+          mgHeart.title = 'Runner — 1 Hour of Walking & Running Later';
+          mgHeart.rhythm = 'exercise';
+          mgHeart.prevRhythm = 'exercise';
+          const statusEl = document.getElementById('mg-ex-status');
+          if (statusEl) statusEl.textContent = '⏱️ 1 hour of walking and running later... climbing to 150 BPM (Sinus Exercise)!';
+
+          mgState.introTimer = setInterval(() => {
+            if (!mgHeart || !mgState || mgState.mode !== 'exercise_mg') {
+              clearInterval(mgState.introTimer);
+              return;
+            }
+            if (mgHeart.bpm < 150) {
+              mgHeart.bpm = Math.min(150, mgHeart.bpm + 6);
+              updateMgMonitorUI();
+            } else {
+              clearInterval(mgState.introTimer);
+              renderMgQuestion(
+                '1 hour of walking and running later — he is at 150 BPM (Sinus Exercise)! What should he do now?',
+                [
+                  { key: 'A', text: 'A. Continue exercising forever' },
+                  { key: 'B', text: 'B. Stop for today and eat healthy food' },
+                  { key: 'C', text: 'C. Stop forever and be lazy and eat junk food and chemical foods' }
+                ]
+              );
+            }
+          }, 140);
+        }, 1200);
+        return;
+      } else if (mode === 'aflutter_mg') {
+        mgHeart = {
+          title: 'ER Patient — Atrial Flutter (AFib\'s Cousin)',
+          normMin: 60, normMax: 100, tachBpm: 130, bachBpm: 45, blockDeg: 2, vtachBpm: 180, pvtBpm: 200,
+          rhythm: 'aflutter', prevRhythm: 'aflutter', bpm: 150,
+          phase: 0, trace: null, cursor: 0, nextBeatAt: performance.now()
+        };
+        mgState = { mode: 'aflutter_mg', cprGood: 0 };
+        renderMgQuestion(
+          'AFib\'s organized cousin! His upper chambers are spinning in a 300 BPM loop drawing orange sawtooth waves at 150 BPM. What is the right treatment?',
+          [
+            { key: 'A', text: 'A. Give Adrenaline Boost to "wake up" the heart' },
+            { key: 'B', text: 'B. Rate-control meds (Beta-Blocker / Diltiazem) + Blood Thinner & Cardioversion' },
+            { key: 'C', text: 'C. Start chest compressions (False-Alarm CPR) while he is awake and talking' }
+          ]
+        );   
       }
 
       updateMgMonitorUI();
@@ -1673,6 +1748,78 @@
           updateMgMonitorUI();
           playMonitorBeep(360, 0.24, 'sawtooth', 0.24);
           renderMgResusConsole('Sacrebleu! The stimulant overloaded his French heart into twisting Torsades de Pointes (225 BPM)! Deliver ⚡ SHOCK first, then pump Manual CPR (100–110 BPM)!');
+        }
+      }
+
+      // EPISODE 5: SINUS EXERCISE (150 BPM) & RECOVERY
+      else if (mgState.mode === 'exercise_mg') {
+        if (choice === 'A') {
+          mgHeart.rhythm = 'vtach';
+          mgHeart.prevRhythm = 'vtach';
+          mgHeart.bpm = 212;
+          updateMgMonitorUI();
+          playMonitorBeep(360, 0.22, 'sawtooth', 0.22);
+          renderMgResult(
+            false,
+            'V-Tach & Fainting After 5 Hours of Nonstop Running!',
+            'Pushing through 5 straight hours without rest caused severe dehydration, overheating, and electrolyte loss—crashing healthy Sinus Exercise into dangerous V-Tach (212 BPM) and fainting!'
+          );
+        } else if (choice === 'B') {
+          mgHeart.rhythm = 'normal';
+          mgHeart.prevRhythm = 'normal';
+          mgHeart.bpm = 75;
+          updateMgMonitorUI();
+          playMonitorBeep(940, 0.14, 'sine', 0.18);
+          renderMgResult(
+            true,
+            'Athlete Heart Unlocked! 75 BPM Awake & 55–60 BPM Asleep!',
+            'Stopping for today and eating healthy food lets his heart recover to 75 BPM Normal Sinus (and 55–60 BPM Sinus Bach during deep sleep just like trained athletes!), while building new collateral blood vessels that protect against future heart attacks!'
+          );
+        } else if (choice === 'C') {
+          mgHeart.rhythm = 'stelevation';
+          mgHeart.prevRhythm = 'stelevation';
+          mgHeart.bpm = 112;
+          updateMgMonitorUI();
+          playMonitorBeep(380, 0.2, 'sawtooth', 0.2);
+          renderMgResult(
+            false,
+            'Artery Blockage & ST Elevation — Higher Heart Attack & Cancer Risk!',
+            'Quitting exercise forever and eating ultra-processed junk and chemical foods clogs coronary arteries with plaque—leading to ST Elevation, heart attacks, cardiac arrest, and higher long-term cancer risk.'
+          );
+        }
+      }
+
+      // EPISODE 6: ATRIAL FLUTTER — SAWTOOTH WAVES & TREATMENTS
+      else if (mgState.mode === 'aflutter_mg') {
+        if (choice === 'A') {
+          mgHeart.rhythm = 'vtach';
+          mgHeart.prevRhythm = 'vtach';
+          mgHeart.bpm = 220;
+          updateMgMonitorUI();
+          playMonitorBeep(360, 0.22, 'sawtooth', 0.22);
+          renderMgResult(
+            false,
+            '1:1 Conduction Overload — Escalated Into V-Tach (220 BPM)!',
+            'Adrenaline opened the AV node floodgates so all 300 BPM atrial flutter waves slammed straight into the ventricles, turning Atrial Flutter into 220 BPM V-Tach!'
+          );
+        } else if (choice === 'B') {
+          mgHeart.rhythm = 'normal';
+          mgHeart.prevRhythm = 'normal';
+          mgHeart.bpm = 76;
+          updateMgMonitorUI();
+          playMonitorBeep(940, 0.14, 'sine', 0.18);
+          renderMgResult(
+            true,
+            'Sawtooth Loop Broken! Normal Sinus Rhythm (76 BPM) Restored!',
+            'Just like its cousin AFib, Atrial Flutter needs rate-control medication to slow the pulse, blood thinners to prevent atrial blood clots, and cardioversion/ablation to reset the circular loop back to 76 BPM Normal Sinus!'
+          );
+        } else if (choice === 'C') {
+          mgHeart.rhythm = 'vfib';
+          mgHeart.prevRhythm = 'vfib';
+          mgHeart.bpm = 0;
+          updateMgMonitorUI();
+          playMonitorBeep(360, 0.22, 'sawtooth', 0.22);
+          renderMgResusConsole('Never perform CPR on an awake patient with a pulse! Compressing on the T-wave triggered R-on-T V-Fib! Deliver ⚡ SHOCK first, then pump Manual CPR (100–110 BPM)!');
         }
       }
     }

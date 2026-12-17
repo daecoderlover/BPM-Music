@@ -1572,7 +1572,9 @@
         h.phase = 0;
       }
 
-      const activeBpm = h.rhythm === 'cpr' ? 110 : ((h.rhythm === 'vfib' || h.rhythm === 'finevfib') ? 220 : h.bpm);
+      const isCprPumping = h.rhythm === 'cpr' && h.cprPulseStart && (performance.now() - h.cprPulseStart < 320);
+      const drawRhythm = (h.rhythm === 'cpr' && !isCprPumping) ? 'asystole' : h.rhythm;
+      const activeBpm = h.rhythm === 'cpr' ? (h.cprRate || 105) : ((h.rhythm === 'vfib' || h.rhythm === 'finevfib') ? 220 : h.bpm);
       const pxPerSec = activeBpm > 0 ? (activeBpm / 60) * 140 : 65;
       const stepPx = pxPerSec * dtSec;
       const steps = Math.max(1, Math.min(30, Math.round(stepPx)));
@@ -1583,7 +1585,7 @@
 
       for (let s = 0; s < steps; s++) {
         h.phase += subStep;
-        let offsetY = sampleRhythmY(h.rhythm, h.blockDeg, h.phase, 0);
+        let offsetY = sampleRhythmY(drawRhythm, h.blockDeg, h.phase, 0);
         let ptColor = color;
 
         if (h.shockSpike && h.shockSpike > 0) {
@@ -1689,12 +1691,24 @@
       }, 1100);
     })();
 
-    // High-Precision Audio Beat Scheduler (10ms tick so 1,000+ BPM never drops beats)
+    // High-Precision Audio & Auto CPR Scheduler (10ms tick)
     setInterval(() => {
       const now = performance.now();
       hearts.forEach(h => {
-        const activeBpm = h.rhythm === 'cpr' ? 110 : ((h.rhythm === 'vfib' || h.rhythm === 'finevfib') ? 220 : h.bpm);
-        if (activeBpm <= 0 || ['vfib', 'finevfib', 'asystole', 'pea', 'pulselessvt'].includes(h.rhythm)) return;
+        if (h.autoCpr && h.rhythm === 'cpr') {
+          const autoInterval = 60000 / 105;
+          if (now - (h.lastCprTap || 0) >= autoInterval) {
+            h.lastCprTap = now;
+            h.cprPulseStart = now;
+            h.cprRate = 105;
+            h.goodCprCount = (h.goodCprCount || 0) + 1;
+            playMonitorBeep(240, 0.08, 'triangle', 0.2);
+          }
+          return;
+        }
+
+        const activeBpm = h.rhythm === 'cpr' ? (h.cprRate || 105) : ((h.rhythm === 'vfib' || h.rhythm === 'finevfib') ? 220 : h.bpm);
+        if (activeBpm <= 0 || ['cpr', 'vfib', 'finevfib', 'asystole', 'pea', 'pulselessvt', 'torsades'].includes(h.rhythm)) return;
 
         const intervalMs = 60000 / activeBpm;
         if (!h.nextBeatAt || h.nextBeatAt - now > intervalMs * 1.5) {
@@ -1704,8 +1718,8 @@
           h.nextBeatAt += intervalMs;
           if (h.nextBeatAt < now) h.nextBeatAt = now + intervalMs;
           const dur = Math.min(0.06, Math.max(0.015, (intervalMs / 1000) * 0.45));
-          const pitch = h.rhythm === 'cpr' ? 220 : (h.rhythm === 'tach' || h.rhythm === 'vtach' ? 980 : 780);
-          playMonitorBeep(pitch, dur, h.rhythm === 'cpr' ? 'triangle' : 'sine', 0.1);
+          const pitch = (h.rhythm === 'tach' || h.rhythm === 'vtach') ? 980 : 780;
+          playMonitorBeep(pitch, dur, 'sine', 0.1);
         }
       });
     }, 10);

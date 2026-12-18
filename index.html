@@ -122,8 +122,8 @@
     .ach-card.unlocked .ach-icon { background: rgba(34, 197, 94, 0.25); }
     .ach-status { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #1E293B; color: #94A3B8; display: inline-block; margin-bottom: 4px; }
     .ach-card.unlocked .ach-status { background: rgba(34, 197, 94, 0.22); color: #86EFAC; }
-    #ach-toast { position: fixed; top: 72px; left: 50%; transform: translateX(-50%) translateY(-140%); z-index: 95; background: #0F172A; border: 2px solid #22C55E; color: #F8FAFC; padding: 11px 18px; border-radius: 14px; box-shadow: 0 12px 30px rgba(0,0,0,0.7); font-size: 13.5px; font-weight: 700; transition: transform 0.35s ease; pointer-events: none; text-align: center; }
-    #ach-toast.show { transform: translateX(-50%) translateY(0); }
+    #ach-toast { position: fixed; top: -120px; left: 50%; transform: translateX(-50%); opacity: 0; z-index: 95; background: #0F172A; border: 2px solid #22C55E; color: #F8FAFC; padding: 11px 18px; border-radius: 14px; box-shadow: 0 12px 30px rgba(0,0,0,0.7); font-size: 13.5px; font-weight: 700; transition: top 0.35s ease, opacity 0.3s ease; pointer-events: none; text-align: center; }
+    #ach-toast.show { top: 128px; opacity: 1; }
   </style>
 </head>
 <!-- === END PART 1 OF 5 === -->

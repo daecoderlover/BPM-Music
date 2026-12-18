@@ -178,6 +178,7 @@
   
   <!-- Minigames Workspace (v1.0 — Rhythm Locked, NO Auto CPR) -->
   <section id="minigames-view" style="display:none; max-width:720px; margin:0 auto; padding:22px 16px 80px;">
+    <div class="notice-banner">⚠️ Game only, there are true information, yes, but for medical assistance, go to hospital</div>
     <div id="mg-lobby">
       <div style="margin-bottom:16px;">
         <h2 style="font-family:'Orbitron',monospace; font-size:19px; color:#38BDF8; margin-bottom:4px;">EMERGENCY MINIGAMES</h2>
@@ -273,6 +274,24 @@
       <div class="mg-card" id="mg-prompt-box"></div>
     </div>
   </section>
+
+  <!-- Achievements Workspace (v1.3) -->
+  <section id="achievements-view" style="display:none; max-width:720px; margin:0 auto; padding:22px 16px 80px;">
+    <div class="notice-banner">⚠️ Game only, there are true information, yes, but for medical assistance, go to hospital</div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div>
+        <h2 style="font-family:'Orbitron',monospace; font-size:19px; color:#FACC15;">ACHIEVEMENTS</h2>
+        <p style="font-size:13px; color:#94A3B8;" id="ach-count-label">0 / 4 Unlocked</p>
+      </div>
+    </div>
+    <div id="achievements-list"></div>
+    <div style="text-align:center; padding:16px; color:#38BDF8; font-size:13px; font-weight:700; border:1px dashed rgba(56,189,248,0.35); border-radius:12px; margin-top:8px;">
+      ✨ More achievements coming at v1.5!
+    </div>
+  </section>
+
+  <!-- Live Achievement Unlock Popup Toast -->
+  <div id="ach-toast">🏆 Achievement Unlocked!</div>
 
   <!-- Developer Section Modal (Long-Press Blank Screen) -->
   <div id="dev-modal" class="modal-backdrop" onclick="closeDevModal()">
@@ -1464,12 +1483,16 @@
 
     function switchMainView(view) {
       const isMg = view === 'minigames';
-      document.querySelector('main').style.display = isMg ? 'none' : 'block';
-      document.getElementById('header-create-btn').style.display = isMg ? 'none' : 'inline-block';
+      const isAch = view === 'achievements';
+      document.querySelector('main').style.display = (!isMg && !isAch) ? 'block' : 'none';
+      document.getElementById('header-create-btn').style.display = (!isMg && !isAch) ? 'inline-block' : 'none';
       document.getElementById('minigames-view').style.display = isMg ? 'block' : 'none';
-      document.getElementById('tab-monitor').classList.toggle('active', !isMg);
+      document.getElementById('achievements-view').style.display = isAch ? 'block' : 'none';
+      document.getElementById('tab-monitor').classList.toggle('active', !isMg && !isAch);
       document.getElementById('tab-minigames').classList.toggle('active', isMg);
+      document.getElementById('tab-achievements').classList.toggle('active', isAch);
       if (!isMg) exitMinigame();
+      if (isAch) renderAchievements();
     }
 
     function exitMinigame() {
@@ -1699,6 +1722,10 @@
     }
 
     function renderMgResult(won, title, explanation, nextEpisodeKey = null) {
+     if (won && mgState) {
+       markEpisodeWon(mgState.mode);
+     if (title.includes('ROSC Achieved')) unlockAchievement('rosc');
+     }     
       document.getElementById('mg-prompt-box').innerHTML = `
         <h3 style="color:${won ? '#22C55E' : '#EF4444'}; margin-bottom:8px;">${won ? '✅ ' : '💀 '}${title}</h3>
         <p>${explanation}</p>
@@ -2095,6 +2122,113 @@
           updateMgMonitorUI();
         }
       }, 1050);
+    }
+
+    // ==========================================
+    // v1.3 ACHIEVEMENTS SYSTEM
+    // ==========================================
+    const ACH_STORAGE_KEY = 'bpm_music_achievements_v13';
+    const ACH_CATALOG = [
+      {
+        key: 'rosc',
+        icon: '⚡',
+        title: 'ROSC',
+        desc: 'Achieve Return of Spontaneous Circulation in levels with Semi-Code BLUE (after wrong answers) or Episode 2: Code Blue, Code BLUE!!!'
+      },
+      {
+        key: 'calmer',
+        icon: '🧘',
+        title: 'The Calmer',
+        desc: 'Complete Episode 4: Almost V-Tach!!! Fight or Flight by calming his vagus nerve.'
+      },
+      {
+        key: 'collateral',
+        icon: '🫀',
+        title: 'Collateral Guy',
+        desc: 'Complete Episode 5: Workout Mode — Sinus Exercise (150 BPM) & Resting by stopping for today and eating healthy food.'
+      },
+      {
+        key: 'cousins',
+        icon: '🧬',
+        title: 'Saving Cousins',
+        desc: 'Complete both Episode 3 (Bro has Stroke because of Afib) and Episode 6 (Atrial Flutter — Sawtooth Waves & Treatments).'
+      }
+    ];
+
+    function getAchData() {
+      try {
+        return JSON.parse(localStorage.getItem(ACH_STORAGE_KEY) || '{"unlocked":{},"wonAfib":false,"wonFlutter":false}');
+      } catch (e) {
+        return { unlocked: {}, wonAfib: false, wonFlutter: false };
+      }
+    }
+
+    function saveAchData(data) {
+      localStorage.setItem(ACH_STORAGE_KEY, JSON.stringify(data));
+    }
+
+    let achToastTimer = null;
+    function unlockAchievement(key) {
+      const data = getAchData();
+      if (data.unlocked[key]) return;
+      data.unlocked[key] = Date.now();
+      saveAchData(data);
+
+      const meta = ACH_CATALOG.find(a => a.key === key);
+      if (meta) {
+        playMonitorBeep(1046, 0.12, 'sine', 0.18);
+        setTimeout(() => playMonitorBeep(1318, 0.18, 'sine', 0.18), 130);
+        const toast = document.getElementById('ach-toast');
+        if (toast) {
+          toast.textContent = `🏆 Achievement Unlocked: ${meta.title}!`;
+          toast.classList.add('show');
+          clearTimeout(achToastTimer);
+          achToastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+        }
+      }
+      renderAchievements();
+    }
+
+    function markEpisodeWon(mode) {
+      const data = getAchData();
+      if (mode === 'fightorflight') unlockAchievement('calmer');
+      if (mode === 'exercise_mg') unlockAchievement('collateral');
+      if (mode === 'stroke') {
+        data.wonAfib = true;
+        saveAchData(data);
+        if (data.wonFlutter) unlockAchievement('cousins');
+      }
+      if (mode === 'aflutter_mg') {
+        data.wonFlutter = true;
+        saveAchData(data);
+        if (data.wonAfib) unlockAchievement('cousins');
+      }
+    }
+
+    function renderAchievements() {
+      const listEl = document.getElementById('achievements-list');
+      const countEl = document.getElementById('ach-count-label');
+      if (!listEl) return;
+      const data = getAchData();
+      const unlockedCount = ACH_CATALOG.filter(a => data.unlocked[a.key]).length;
+      if (countEl) countEl.textContent = `${unlockedCount} / ${ACH_CATALOG.length} Unlocked`;
+
+      listEl.innerHTML = ACH_CATALOG.map(a => {
+        const isDone = !!data.unlocked[a.key];
+        let progressHint = '';
+        if (a.key === 'cousins' && !isDone) {
+          progressHint = ` (${(data.wonAfib ? 1 : 0) + (data.wonFlutter ? 1 : 0)}/2 episodes cleared)`;
+        }
+        return `
+          <div class="ach-card ${isDone ? 'unlocked' : ''}">
+            <div class="ach-icon">${isDone ? a.icon : '🔒'}</div>
+            <div>
+              <span class="ach-status">${isDone ? 'UNLOCKED' : 'LOCKED' + progressHint}</span>
+              <div style="font-size:15.5px; font-weight:800; color:#F8FAFC; margin-bottom:3px;">${a.title}</div>
+              <div style="font-size:12.5px; color:#CBD5E1; line-height:1.4;">${a.desc}</div>
+            </div>
+          </div>`;
+      }).join('');
     }
 
 // END PART 4 OF 5

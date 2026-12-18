@@ -419,22 +419,81 @@
     </div>
   </div>
 
-  <!-- Recorded Video Export / Upload Modal -->
+  <!-- v1.4 Advanced Recording Studio & Video Editor Modal -->
   <div id="export-modal" class="modal-backdrop" onclick="closeExportModal()">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-top">
-        <h2>Rhythm Recording Ready</h2>
+        <h2>🎬 Recording Studio &amp; Editor</h2>
         <button type="button" class="close-btn" onclick="closeExportModal()">✕</button>
       </div>
-      <p style="font-size:13px; color:#CBD5E1; margin-bottom:10px;">Clean monitor video recorded (no buttons included).</p>
-      <video id="recorded-preview" controls playsinline style="width:100%; border-radius:10px; background:#020617; margin-bottom:12px;"></video>
-      <div class="field">
-        <label>Upload Worker URL (for files_for_download)</label>
-        <input type="url" id="worker-upload-url" placeholder="https://onrender.com" />
+
+      <!-- Live Recording Overlays (Optional Math & Comment Labels) -->
+      <div style="background:#020617; border:1px solid rgba(56,189,248,0.28); border-radius:12px; padding:12px; margin-bottom:12px;">
+        <div style="font-size:12px; font-weight:800; color:#38BDF8; margin-bottom:8px;">LIVE RECORDING LABELS (OPTIONAL)</div>
+
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#E2E8F0; margin-bottom:8px; cursor:pointer;">
+          <input type="checkbox" id="rec-math-toggle" onchange="toggleRecMath(this.checked)" style="width:16px; height:16px;" />
+          <span>∑ College Math Formula <span style="color:#94A3B8; font-size:11.5px;">(Custom Rhythms Only)</span></span>
+        </label>
+
+        <div class="field" style="margin-bottom:0;">
+          <label>💬 Comment / Caption Label (Shown on Video)</label>
+          <input type="text" id="rec-comment-input" placeholder="e.g. POV: 3 coffees + panic at 173 BPM..." oninput="updateRecComment(this.value)" />
+        </div>
       </div>
-      <div style="display:flex; gap:8px;">
-        <a id="download-video-link" class="btn-mute" style="flex:1; text-align:center; text-decoration:none;">Download Video</a>
-        <button type="button" class="btn-primary" style="flex:1;" onclick="uploadRecordedVideo()">Upload to files_for_download</button>
+
+      <!-- Active Recording Controls (Shown While Recording) -->
+      <div id="rec-live-controls" style="display:none; margin-bottom:12px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button type="button" class="btn-mute" id="rec-pause-btn" style="color:#FACC15; border-color:rgba(250,204,21,0.4);" onclick="togglePauseRecording()">⏸ Pause</button>
+          <button type="button" class="btn-primary" style="background:#DC2626;" onclick="stopActiveRecording()">⏹ Stop &amp; Edit</button>
+        </div>
+      </div>
+
+      <!-- Post-Recording Video Editor & Trimmer (Shown After Stopping) -->
+      <div id="rec-editor-section" style="display:none;">
+        <video id="recorded-preview" controls playsinline style="width:100%; border-radius:10px; background:#020617; margin-bottom:10px;"></video>
+
+        <div style="background:#020617; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:12px; margin-bottom:12px;">
+          <div style="font-size:12px; font-weight:800; color:#4ADE80; margin-bottom:8px;">✂️ TRIM &amp; EDIT VIDEO</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <div class="field" style="margin:0;">
+              <label>Trim Start (sec)</label>
+              <input type="number" id="trim-start" value="0" min="0" step="0.1" />
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Trim End (sec)</label>
+              <input type="number" id="trim-end" value="5" min="0.2" step="0.1" />
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+            <div class="field" style="margin:0;">
+              <label>Playback Speed</label>
+              <select id="edit-speed" style="width:100%; padding:9px; border-radius:8px; background:#0F172A; border:1px solid rgba(255,255,255,0.16); color:#F8FAFC; font-size:13px;">
+                <option value="0.5">0.5x (Slow-Mo)</option>
+                <option value="1" selected>1.0x (Normal)</option>
+                <option value="1.5">1.5x (Fast)</option>
+                <option value="2">2.0x (2x Speed)</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Overlay Stamp</label>
+              <input type="text" id="edit-stamp" placeholder="e.g. @DAECODERLOVER" />
+            </div>
+          </div>
+
+          <button type="button" class="btn-mute" id="apply-trim-btn" style="width:100%; color:#38BDF8; border-color:rgba(56,189,248,0.4);" onclick="renderEditedVideo()">✨ Apply Trim &amp; Edits</button>
+        </div>
+
+        <div class="field">
+          <label>Upload Worker URL (for files_for_download)</label>
+          <input type="url" id="worker-upload-url" placeholder="https://onrender.com" />
+        </div>
+        <div style="display:flex; gap:8px;">
+          <a id="download-video-link" class="btn-mute" style="flex:1; text-align:center; text-decoration:none;">Download Video</a>
+          <button type="button" class="btn-primary" style="flex:1;" onclick="uploadRecordedVideo()">Upload to files_for_download</button>
+        </div>
       </div>
     </div>
   </div>
@@ -482,6 +541,7 @@
 
     let activeRecorder = null;
     let recordingHeartId = null;
+    let recPaused = false;
     let recordedChunks = [];
     let latestRecordedBlob = null;
     let latestRecordedTitle = '';
@@ -692,7 +752,11 @@
                   <button type="button" class="menu-action" style="background:rgba(56,189,248,0.16); color:#38BDF8;" onclick="toggleAutoCprPrompt(${h.id})">${h.autoCpr ? '⏹ Stop Auto CPR' : '🤖 Auto CPR (105 BPM)'}</button>
                   <button type="button" class="menu-action" style="background:rgba(249,115,22,0.18); color:#FDBA74;" onclick="pressAdrenaline(${h.id})">💉 Adrenaline Boost</button>
                   <button type="button" class="menu-action" style="background:rgba(34,197,94,0.18); color:#86EFAC;" onclick="pressExercise(${h.id})">🏃 Do Exercise</button>
-                  <button type="button" class="menu-action rec-btn" onclick="toggleRecordHeart(${h.id})">${isRec ? '⏹ Stop & Save Video' : '⏺ Record Video'}</button>
+                    ${isRec
+                    ? `<button type="button" class="menu-action" style="background:rgba(250,204,21,0.18); color:#FDE047;" onclick="togglePauseRecording()">${recPaused ? '▶ Resume Recording' : '⏸ Pause Recording'}</button>
+                       <button type="button" class="menu-action" style="background:rgba(56,189,248,0.18); color:#7DD3FC;" onclick="openRecStudioModal()">💬 Math &amp; Comment Labels</button>
+                       <button type="button" class="menu-action rec-btn" onclick="stopActiveRecording()">⏹ Stop &amp; Edit Video</button>`
+                    : `<button type="button" class="menu-action rec-btn" onclick="toggleRecordHeart(${h.id})">⏺ Record Video</button>`}
                   ${isShockable ? `<button type="button" class="menu-action shock-btn" onclick="pressShock(${h.id})">⚡ Shock</button>` : ''}
                   <button type="button" class="menu-action del-btn" onclick="deleteHeart(${h.id})">Delete Heart</button>
                 </div>

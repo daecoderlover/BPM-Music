@@ -1183,11 +1183,69 @@
       }
     }, 650);
 
-    // Clean Button-Free Canvas Video Recording (Mobile Chrome Fixed)
+    // ==========================================
+    // v1.4 ADVANCED RECORDING STUDIO & EDITOR
+    // ==========================================
+    let recMathEnabled = false;
+    let recCommentText = '';
+
+    function toggleRecMath(checked) {
+      recMathEnabled = !!checked;
+    }
+
+    function updateRecComment(val) {
+      recCommentText = String(val || '').slice(0, 70);
+    }
+
+    function openRecStudioModal() {
+      document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
+      document.getElementById('rec-math-toggle').checked = recMathEnabled;
+      document.getElementById('rec-comment-input').value = recCommentText;
+      document.getElementById('rec-live-controls').style.display = activeRecorder ? 'block' : 'none';
+      document.getElementById('rec-editor-section').style.display = activeRecorder ? 'none' : 'block';
+      document.getElementById('export-modal').classList.add('open');
+    }
+
+    function togglePauseRecording() {
+      document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
+      if (!activeRecorder) return;
+      if (activeRecorder.state === 'recording') {
+        activeRecorder.pause();
+        recPaused = true;
+      } else if (activeRecorder.state === 'paused') {
+        activeRecorder.resume();
+        recPaused = false;
+      }
+      const btn = document.getElementById('rec-pause-btn');
+      if (btn) btn.textContent = recPaused ? '▶ Resume' : '⏸ Pause';
+      renderHearts();
+    }
+
+    function stopActiveRecording() {
+      document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
+      if (activeRecorder && activeRecorder.state !== 'inactive') {
+        activeRecorder.stop();
+      }
+    }
+
+    // Builds real college-level waveform math ONLY for Custom Rhythms (built-ins return null)
+    function buildCustomBeatMathLabel(h) {
+      const cr = getCustomRhythm(h.rhythm);
+      if (!cr) return null; // Built-in rhythms have NO math label!
+      const omega = ((2 * Math.PI * (h.bpm || 80)) / 60).toFixed(2);
+      if (cr.waveFnCode) {
+        const compact = cr.waveFnCode.replace(/\s+/g, ' ').slice(0, 56);
+        return `ω=${omega} rad/s | ${compact}${cr.waveFnCode.length > 56 ? '…' : ''}`;
+      }
+      const n = cr.points ? cr.points.length : 0;
+      const peak = cr.points && n ? Math.max(...cr.points.map(p => Math.abs(p.y))) : 0;
+      return `ω=${omega} rad/s | y(t)=y₀+½Δy(1−cos(πΔt/L)) [N=${n}, Aₘₐₓ=${peak}]`;
+    }
+
     function toggleRecordHeart(id) {
       document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
       if (recordingHeartId === id && activeRecorder) {
-        activeRecorder.stop();
+        stopActiveRecording();
         return;
       }
       if (activeRecorder) {
@@ -1201,35 +1259,60 @@
 
       const recCanvas = document.createElement('canvas');
       recCanvas.width = 640;
-      recCanvas.height = 300;
+      recCanvas.height = 330;
       recCanvas.style.cssText = 'position:fixed; left:-9999px; top:-9999px; pointer-events:none;';
       document.body.appendChild(recCanvas);
       const rctx = recCanvas.getContext('2d');
 
       recordingHeartId = id;
+      recPaused = false;
       renderHearts();
 
       function drawCleanFrame() {
+        if (recPaused) return;
         const srcCanvas = document.getElementById(`canvas-${h.id}`);
         const color = getHeartColor(h);
 
         rctx.fillStyle = '#020617';
-        rctx.fillRect(0, 0, 640, 300);
+        rctx.fillRect(0, 0, 640, 330);
 
         rctx.fillStyle = '#F8FAFC';
-        rctx.font = 'bold 22px sans-serif';
-        rctx.fillText(h.title, 24, 42);
+        rctx.font = 'bold 21px sans-serif';
+        rctx.fillText(h.title, 24, 38);
 
         rctx.fillStyle = color;
-        rctx.font = 'bold 15px sans-serif';
-        rctx.fillText(getHeartLabel(h), 24, 68);
+        rctx.font = 'bold 14px sans-serif';
+        rctx.fillText(getHeartLabel(h), 24, 62);
 
-        rctx.font = '900 36px monospace';
+        rctx.font = '900 34px monospace';
         rctx.textAlign = 'right';
-        rctx.fillText(`${getBpmDisplay(h)} BPM`, 616, 52);
+        rctx.fillText(`${getBpmDisplay(h)} BPM`, 616, 48);
         rctx.textAlign = 'left';
 
-        if (srcCanvas) rctx.drawImage(srcCanvas, 20, 90, 600, 190);
+        // Optional Comment / Caption Label
+        if (recCommentText.trim()) {
+          rctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+          rctx.fillRect(20, 74, 600, 28);
+          rctx.fillStyle = '#FDE047';
+          rctx.font = 'bold 13.5px sans-serif';
+          rctx.fillText(`💬 ${recCommentText.trim()}`, 30, 93);
+        }
+
+        const waveTop = recCommentText.trim() ? 108 : 82;
+        const waveHeight = recMathEnabled ? 176 : 210;
+        if (srcCanvas) rctx.drawImage(srcCanvas, 20, waveTop, 600, waveHeight);
+
+        // Optional College Math Label (Custom Rhythms ONLY)
+        if (recMathEnabled) {
+          const mathStr = buildCustomBeatMathLabel(h);
+          if (mathStr) {
+            rctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+            rctx.fillRect(20, 290, 600, 28);
+            rctx.fillStyle = '#38BDF8';
+            rctx.font = 'bold 12px monospace';
+            rctx.fillText(`∑ ${mathStr}`, 28, 308);
+          }
+        }
       }
 
       drawCleanFrame();
@@ -1272,6 +1355,7 @@
         recCanvas.remove();
 
         recordingHeartId = null;
+        recPaused = false;
         activeRecorder = null;
         renderHearts();
 
@@ -1281,16 +1365,101 @@
         latestRecordedTitle = `${h.title.replace(/[^a-z0-9_-]/gi, '_')}_${Date.now()}.${ext}`;
 
         const url = URL.createObjectURL(latestRecordedBlob);
-        document.getElementById('recorded-preview').src = url;
+        const vid = document.getElementById('recorded-preview');
+        vid.src = url;
+        vid.onloadedmetadata = () => {
+          if (isFinite(vid.duration) && vid.duration > 0) {
+            document.getElementById('trim-start').value = '0';
+            document.getElementById('trim-end').value = vid.duration.toFixed(1);
+          }
+        };
+
         const dl = document.getElementById('download-video-link');
         dl.href = url;
         dl.download = latestRecordedTitle;
         document.getElementById('worker-upload-url').value = localStorage.getItem(WORKER_URL_KEY) || '';
+        document.getElementById('rec-live-controls').style.display = 'none';
+        document.getElementById('rec-editor-section').style.display = 'block';
         document.getElementById('export-modal').classList.add('open');
       };
 
       activeRecorder.start(250);
+      openRecStudioModal();
     }
+
+    // Re-renders trimmed & speed/stamp edited video right in the browser
+    async function renderEditedVideo() {
+      if (!latestRecordedBlob) return;
+      const btn = document.getElementById('apply-trim-btn');
+      const startSec = Math.max(0, parseFloat(document.getElementById('trim-start').value) || 0);
+      const endSec = Math.max(startSec + 0.2, parseFloat(document.getElementById('trim-end').value) || 3);
+      const speed = parseFloat(document.getElementById('edit-speed').value) || 1;
+      const stamp = document.getElementById('edit-stamp').value.trim();
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Rendering Trimmed Video...';
+
+      const tempVid = document.createElement('video');
+      tempVid.src = URL.createObjectURL(latestRecordedBlob);
+      tempVid.muted = false;
+      tempVid.playsInline = true;
+
+      await new Promise(res => { tempVid.onloadedmetadata = res; });
+      const totalDur = isFinite(tempVid.duration) ? tempVid.duration : endSec;
+      const clampedEnd = Math.min(totalDur, endSec);
+      const clampedStart = Math.min(startSec, Math.max(0, clampedEnd - 0.2));
+
+      const editCanvas = document.createElement('canvas');
+      editCanvas.width = tempVid.videoWidth || 640;
+      editCanvas.height = tempVid.videoHeight || 330;
+      const ectx = editCanvas.getContext('2d');
+
+      const stream = editCanvas.captureStream(30);
+      if (tempVid.captureStream) {
+        const vStream = tempVid.captureStream();
+        vStream.getAudioTracks().forEach(t => stream.addTrack(t));
+      }
+
+      const chunks = [];
+      const rec = new MediaRecorder(stream);
+      rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+      tempVid.currentTime = clampedStart;
+      tempVid.playbackRate = speed;
+      await new Promise(res => { tempVid.onseeked = res; });
+
+      rec.start(150);
+      tempVid.play();
+
+      const drawLoop = setInterval(() => {
+        ectx.drawImage(tempVid, 0, 0, editCanvas.width, editCanvas.height);
+        if (stamp) {
+          ectx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+          ectx.fillRect(editCanvas.width - 210, 10, 195, 24);
+          ectx.fillStyle = '#38BDF8';
+          ectx.font = 'bold 12px monospace';
+          ectx.textAlign = 'right';
+          ectx.fillText(stamp, editCanvas.width - 20, 26);
+          ectx.textAlign = 'left';
+        }
+        if (tempVid.currentTime >= clampedEnd || tempVid.ended) {
+          clearInterval(drawLoop);
+          tempVid.pause();
+          rec.stop();
+        }
+      }, 30);
+
+      rec.onstop = () => {
+        latestRecordedBlob = new Blob(chunks, { type: latestRecordedBlob.type || 'video/webm' });
+        const newUrl = URL.createObjectURL(latestRecordedBlob);
+        document.getElementById('recorded-preview').src = newUrl;
+        const dl = document.getElementById('download-video-link');
+        dl.href = newUrl;
+        btn.disabled = false;
+        btn.textContent = '✅ Edits Applied! (Tap Again to Re-Edit)';
+      };
+    }
+
     const CR_TEMPLATES = {
       normal: [
         { x: 18, y: 0 }, { x: 24, y: -8 }, { x: 30, y: 0 },

@@ -149,6 +149,15 @@
     <div style="font-family:'Orbitron',monospace; font-weight:900; font-size:15px; color:#0F172A;">BPM MUSIC MONITOR</div>
   </div>
 
+  <!-- Header -->
+  <header>
+    <div class="app-title">BPM MUSIC</div>
+    <div class="header-btns">
+      <button type="button" class="btn-mute" id="audio-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
+      <button type="button" class="btn-primary" id="header-create-btn" onclick="openCreateModal()">+ Create Heart</button>
+    </div>
+  </header>
+
 <!-- Navigation Tabs Row Directly Below Header -->
   <div style="background:#0F172A; border-bottom:1px solid rgba(56,189,248,0.18); padding:8px 16px; display:flex; justify-content:center;">
     <div class="nav-tabs" style="width:100%; max-width:520px; display:grid; grid-template-columns:repeat(3, 1fr);">

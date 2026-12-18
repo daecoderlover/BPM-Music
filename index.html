@@ -114,6 +114,16 @@
     .mg-choice:hover { border-color: #38BDF8; background: rgba(56, 189, 248, 0.14); }
     .mg-action-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
     .mg-act-btn { padding: 14px 8px; border-radius: 11px; border: none; font-size: 13.5px; font-weight: 800; cursor: pointer; color: #FFF; }
+    /* v1.3 Achievements & Notice Styles */
+    .notice-banner { background: rgba(234, 179, 8, 0.14); border: 1px solid rgba(250, 204, 21, 0.4); color: #FDE047; font-size: 12.5px; font-weight: 700; padding: 10px 14px; border-radius: 11px; margin-bottom: 14px; text-align: center; line-height: 1.4; }
+    .ach-card { background: #0F172A; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 15px; margin-bottom: 12px; display: flex; align-items: center; gap: 14px; opacity: 0.55; transition: all 0.25s ease; }
+    .ach-card.unlocked { opacity: 1; border-color: #22C55E; background: linear-gradient(135deg, rgba(34, 197, 94, 0.14), #0F172A); }
+    .ach-icon { width: 46px; height: 46px; border-radius: 12px; background: #1E293B; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+    .ach-card.unlocked .ach-icon { background: rgba(34, 197, 94, 0.25); }
+    .ach-status { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #1E293B; color: #94A3B8; display: inline-block; margin-bottom: 4px; }
+    .ach-card.unlocked .ach-status { background: rgba(34, 197, 94, 0.22); color: #86EFAC; }
+    #ach-toast { position: fixed; top: 72px; left: 50%; transform: translateX(-50%) translateY(-140%); z-index: 95; background: #0F172A; border: 2px solid #22C55E; color: #F8FAFC; padding: 11px 18px; border-radius: 14px; box-shadow: 0 12px 30px rgba(0,0,0,0.7); font-size: 13.5px; font-weight: 700; transition: transform 0.35s ease; pointer-events: none; text-align: center; }
+    #ach-toast.show { transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <!-- === END PART 1 OF 5 === -->
@@ -139,18 +149,14 @@
     <div style="font-family:'Orbitron',monospace; font-weight:900; font-size:15px; color:#0F172A;">BPM MUSIC MONITOR</div>
   </div>
 
-  <!-- Header -->
-  <header>
-    <div class="app-title">BPM MUSIC</div>
-    <div class="header-btns">
-      <button type="button" class="btn-mute" id="audio-toggle-btn" onclick="toggleAudio()">Sound: ON</button>
-      <button type="button" class="btn-primary" id="header-create-btn" onclick="openCreateModal()">+ Create Heart</button>
-    </div>
-    <div class="nav-tabs">
+<!-- Navigation Tabs Row Directly Below Header -->
+  <div style="background:#0F172A; border-bottom:1px solid rgba(56,189,248,0.18); padding:8px 16px; display:flex; justify-content:center;">
+    <div class="nav-tabs" style="width:100%; max-width:520px; display:grid; grid-template-columns:repeat(3, 1fr);">
       <button type="button" class="nav-tab active" id="tab-monitor" onclick="switchMainView('monitor')">Monitor</button>
       <button type="button" class="nav-tab" id="tab-minigames" onclick="switchMainView('minigames')">🎮 Minigames</button>
+      <button type="button" class="nav-tab" id="tab-achievements" onclick="switchMainView('achievements')">🏆 Achievements</button>
     </div>
-  </header>
+  </div>
 
   <!-- Main Workspace -->
   <main>
@@ -160,6 +166,7 @@
     </div>
     <div id="hearts-grid" class="hearts-grid"></div>
   </main>
+  
   <!-- Minigames Workspace (v1.0 — Rhythm Locked, NO Auto CPR) -->
   <section id="minigames-view" style="display:none; max-width:720px; margin:0 auto; padding:22px 16px 80px;">
     <div id="mg-lobby">

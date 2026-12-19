@@ -36,11 +36,21 @@ jobs:
           npx cap add android
 
           if [ -f www/bpm512.png ]; then
+            rm -rf android/app/src/main/res/drawable*/ic_launcher*
             for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
               mkdir -p android/app/src/main/res/$dir
+              rm -f android/app/src/main/res/$dir/ic_launcher*
               cp www/bpm512.png android/app/src/main/res/$dir/ic_launcher.png
               cp www/bpm512.png android/app/src/main/res/$dir/ic_launcher_round.png
+              cp www/bpm512.png android/app/src/main/res/$dir/ic_launcher_foreground.png
             done
+            mkdir -p android/app/src/main/res/values
+            cat << 'EOF' > android/app/src/main/res/values/ic_launcher_background.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#0B1120</color>
+          </resources>
+          EOF
           fi
           npx cap sync android
 

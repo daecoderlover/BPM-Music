@@ -1,0 +1,25 @@
+{
+  "name": "BPM Music — Heart Rhythms + Minigames",
+  "short_name": "BPM Music",
+  "description": "Real-time ECG heart rhythm monitor, custom waveforms, recording studio, and Code Blue minigames.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B1120",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "./bpm192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./bpm512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

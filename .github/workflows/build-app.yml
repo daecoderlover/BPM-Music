@@ -3,10 +3,15 @@ name: Build BPM Music APK & EXE
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-android-apk:
     name: Build Android APK (Capacitor)
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Set up Node.js & Java 17
         uses: actions/setup-node@v4
@@ -17,12 +22,13 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Download Assets & Build Capacitor Project
+      - name: Download Assets via GitHub API & Build Capacitor APK
         run: |
           mkdir -p www
           for f in index.html manifest.json bpm192.png bpm512.png bpm512.ico; do
-            curl -fsSL "https://githubusercontent.com" -o "www/$f" || true
+            gh api "repos/${{ github.repository }}/contents/$f" -H "Accept: application/vnd.github.raw" > "www/$f" || rm -f "www/$f"
           done
+          ls -lh www/
 
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
@@ -53,13 +59,15 @@ jobs:
   build-windows-exe:
     name: Build Windows EXE (.NET 8 WebView2)
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Setup .NET 8
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      - name: Download Assets & Build .NET WinForms WebView2 App
+      - name: Download Assets via GitHub API & Build .NET WebView2 EXE
         run: |
           mkdir BpmMusicWin
           cd BpmMusicWin
@@ -68,11 +76,10 @@ jobs:
           dotnet add package Microsoft.Web.WebView2
 
           mkdir www
-          $base = "https://githubusercontent.com"
-          Invoke-WebRequest -Uri "$base/index.html" -OutFile "www\index.html"
-          try { Invoke-WebRequest -Uri "$base/bpm192.png" -OutFile "www\bpm192.png" } catch {}
-          try { Invoke-WebRequest -Uri "$base/bpm512.png" -OutFile "www\bpm512.png" } catch {}
-          try { Invoke-WebRequest -Uri "$base/bpm512.ico" -OutFile "app.ico" } catch {}
+          gh api "repos/${{ github.repository }}/contents/index.html" -H "Accept: application/vnd.github.raw" > www\index.html
+          try { gh api "repos/${{ github.repository }}/contents/bpm192.png" -H "Accept: application/vnd.github.raw" > www\bpm192.png } catch {}
+          try { gh api "repos/${{ github.repository }}/contents/bpm512.png" -H "Accept: application/vnd.github.raw" > www\bpm512.png } catch {}
+          try { gh api "repos/${{ github.repository }}/contents/bpm512.ico" -H "Accept: application/vnd.github.raw" > app.ico } catch {}
 
           $csproj = @"
           <Project Sdk="Microsoft.NET.Sdk">

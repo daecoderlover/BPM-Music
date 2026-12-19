@@ -1,7 +1,11 @@
-const CACHE_NAME = 'v1.3 (Beta)';
+const CACHE_NAME = 'v1.4.5.5 (Beta)';
 const CORE_ASSETS = [
   './',
-  './index.html'
+  './index.html',
+  './manifest.json',
+  './bpm192.png',
+  './bpm512.png',
+  './bpm512.ico'
 ];
 
 self.addEventListener('install', (event) => {

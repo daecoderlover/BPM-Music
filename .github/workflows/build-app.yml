@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Build Android APK (Capacitor)
+    name: Build Signed Android APK (Capacitor)
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -22,7 +22,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Download Assets via GitHub API & Build Capacitor APK
+      - name: Download Assets via GitHub API & Build Capacitor Project
         run: |
           mkdir -p www
           for f in index.html manifest.json bpm192.png bpm512.png bpm512.ico; do
@@ -54,17 +54,39 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Build Debug APK
+      - name: Build & Sign Release APK (Persistent Signature)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > app/bpm-release.keystore
+            ./gradlew assembleRelease
+            UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+            SIGNED_APK="app/build/outputs/apk/release/app-release-signed.apk"
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+            "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_APK" "$SIGNED_APK"
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks app/bpm-release.keystore \
+              --ks-pass "pass:$KEYSTORE_PASSWORD" \
+              --ks-key-alias "$KEY_ALIAS" \
+              --key-pass "pass:$KEY_PASSWORD" \
+              --out app/build/outputs/apk/BPM-Music.apk \
+              "$SIGNED_APK"
+          else
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/BPM-Music.apk
+          fi
 
       - name: Upload BPM-Music.apk Artifact
         uses: actions/upload-artifact@v4
         with:
           name: BPM-Music-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/BPM-Music.apk
 
   build-windows-exe:
     name: Build Standalone Windows EXE (.NET 8 WebView2)
@@ -178,7 +200,7 @@ jobs:
           import base64, json, os, shutil, subprocess
 
           os.makedirs("dist", exist_ok=True)
-          shutil.copy("release-assets/BPM-Music-Android-APK/app-debug.apk", "dist/BPM-Music.apk")
+          shutil.copy("release-assets/BPM-Music-Android-APK/BPM-Music.apk", "dist/BPM-Music.apk")
           shutil.copy("release-assets/BPM-Music-Windows-EXE/BpmMusic.exe", "dist/BPM-Music.exe")
 
           repo = os.environ["GITHUB_REPOSITORY"]

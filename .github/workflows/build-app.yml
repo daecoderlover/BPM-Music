@@ -1,0 +1,152 @@
+name: Build BPM Music APK & EXE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-apk:
+    name: Build Android APK (Capacitor)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js & Java 17
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare Web Assets & Capacitor Project
+        run: |
+          mkdir -p www
+          cp index.html manifest.json bpm192.png bpm512.png bpm512.ico www/ 2>/dev/null || true
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "BPM Music" "com.daecoderlover.bpmmusic" --web-dir=www
+          npx cap add android
+
+          # Apply bpm512.png as Android launcher icons if present
+          if [ -f bpm512.png ]; then
+            for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              mkdir -p android/app/src/main/res/$dir
+              cp bpm512.png android/app/src/main/res/$dir/ic_launcher.png
+              cp bpm512.png android/app/src/main/res/$dir/ic_launcher_round.png
+            done
+          fi
+          npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload BPM-Music.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BPM-Music-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  build-windows-exe:
+    name: Build Windows EXE (.NET 8 WebView2)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Generate .NET WinForms WebView2 App
+        run: |
+          mkdir BpmMusicWin
+          cd BpmMusicWin
+          dotnet new winforms -n BpmMusic --no-restore
+          cd BpmMusic
+          dotnet add package Microsoft.Web.WebView2
+
+          mkdir www
+          Copy-Item ..\..\index.html www\
+          if (Test-Path ..\..\bpm192.png) { Copy-Item ..\..\bpm192.png www\ }
+          if (Test-Path ..\..\bpm512.png) { Copy-Item ..\..\bpm512.png www\ }
+          if (Test-Path ..\..\bpm512.ico) { Copy-Item ..\..\bpm512.ico app.ico }
+
+          $csproj = @"
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>WinExe</OutputType>
+              <TargetFramework>net8.0-windows</TargetFramework>
+              <UseWindowsForms>true</UseWindowsForms>
+              <ImplicitUsings>enable</ImplicitUsings>
+              <Nullable>enable</Nullable>
+              <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
+              <PublishSingleFile>true</PublishSingleFile>
+              <SelfContained>false</SelfContained>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+              <Content Include="www\**\*">
+                <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+              </Content>
+            </ItemGroup>
+          </Project>
+          "@
+          Set-Content -Path BpmMusic.csproj -Value $csproj
+
+          $programCs = @"
+          using System;
+          using System.Drawing;
+          using System.IO;
+          using System.Windows.Forms;
+          using Microsoft.Web.WebView2.WinForms;
+
+          namespace BpmMusic;
+
+          static class Program
+          {
+              [STAThread]
+              static void Main()
+              {
+                  ApplicationConfiguration.Initialize();
+                  var form = new Form
+                  {
+                      Text = "BPM Music — Heart Rhythms + Minigames",
+                      Width = 1120,
+                      Height = 760,
+                      StartPosition = FormStartPosition.CenterScreen,
+                      BackColor = Color.FromArgb(11, 17, 32)
+                  };
+                  if (File.Exists("app.ico")) form.Icon = new Icon("app.ico");
+
+                  var webView = new WebView2 { Dock = DockStyle.Fill };
+                  form.Controls.Add(webView);
+
+                  form.Load += async (_, _) =>
+                  {
+                      await webView.EnsureCoreWebView2Async();
+                      string htmlPath = Path.Combine(AppContext.BaseDirectory, "www", "index.html");
+                      webView.CoreWebView2.Navigate(new Uri(htmlPath).AbsoluteUri);
+                  };
+
+                  Application.Run(form);
+              }
+          }
+          "@
+          Set-Content -Path Program.cs -Value $programCs
+
+          dotnet publish -c Release -r win-x64 -o ..\..\publish-win
+
+      - name: Upload BPM-Music.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BPM-Music-Windows-EXE
+          path: publish-win\**\*

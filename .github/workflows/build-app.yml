@@ -3,17 +3,11 @@ name: Build BPM Music APK & EXE
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
   build-android-apk:
     name: Build Android APK (Capacitor)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-
       - name: Set up Node.js & Java 17
         uses: actions/setup-node@v4
         with:
@@ -23,21 +17,23 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Prepare Web Assets & Capacitor Project
+      - name: Download Assets & Build Capacitor Project
         run: |
           mkdir -p www
-          cp index.html manifest.json bpm192.png bpm512.png bpm512.ico www/ 2>/dev/null || true
+          for f in index.html manifest.json bpm192.png bpm512.png bpm512.ico; do
+            curl -fsSL "https://githubusercontent.com" -o "www/$f" || true
+          done
+
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "BPM Music" "com.daecoderlover.bpmmusic" --web-dir=www
           npx cap add android
 
-          # Apply bpm512.png as Android launcher icons if present
-          if [ -f bpm512.png ]; then
+          if [ -f www/bpm512.png ]; then
             for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
               mkdir -p android/app/src/main/res/$dir
-              cp bpm512.png android/app/src/main/res/$dir/ic_launcher.png
-              cp bpm512.png android/app/src/main/res/$dir/ic_launcher_round.png
+              cp www/bpm512.png android/app/src/main/res/$dir/ic_launcher.png
+              cp www/bpm512.png android/app/src/main/res/$dir/ic_launcher_round.png
             done
           fi
           npx cap sync android
@@ -58,15 +54,12 @@ jobs:
     name: Build Windows EXE (.NET 8 WebView2)
     runs-on: windows-latest
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-
       - name: Setup .NET 8
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      - name: Generate .NET WinForms WebView2 App
+      - name: Download Assets & Build .NET WinForms WebView2 App
         run: |
           mkdir BpmMusicWin
           cd BpmMusicWin
@@ -75,10 +68,11 @@ jobs:
           dotnet add package Microsoft.Web.WebView2
 
           mkdir www
-          Copy-Item ..\..\index.html www\
-          if (Test-Path ..\..\bpm192.png) { Copy-Item ..\..\bpm192.png www\ }
-          if (Test-Path ..\..\bpm512.png) { Copy-Item ..\..\bpm512.png www\ }
-          if (Test-Path ..\..\bpm512.ico) { Copy-Item ..\..\bpm512.ico app.ico }
+          $base = "https://githubusercontent.com"
+          Invoke-WebRequest -Uri "$base/index.html" -OutFile "www\index.html"
+          try { Invoke-WebRequest -Uri "$base/bpm192.png" -OutFile "www\bpm192.png" } catch {}
+          try { Invoke-WebRequest -Uri "$base/bpm512.png" -OutFile "www\bpm512.png" } catch {}
+          try { Invoke-WebRequest -Uri "$base/bpm512.ico" -OutFile "app.ico" } catch {}
 
           $csproj = @"
           <Project Sdk="Microsoft.NET.Sdk">

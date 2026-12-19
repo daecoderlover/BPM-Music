@@ -150,8 +150,8 @@ jobs:
           name: BPM-Music-Windows-EXE
           path: publish-win\BpmMusic.exe
 
-  publish-release:
-    name: Commit to Repo & Publish GitHub Release
+  commit-to-repo:
+    name: Commit APK & EXE to Repository
     needs: [build-android-apk, build-windows-exe]
     runs-on: ubuntu-latest
     env:
@@ -162,7 +162,7 @@ jobs:
         with:
           path: release-assets
 
-      - name: Commit APK & EXE to Repo & Create Public Release
+      - name: Commit BPM-Music.apk & BPM-Music.exe to Repo
         run: |
           python3 - << 'EOF'
           import base64, json, os, shutil, subprocess
@@ -189,8 +189,3 @@ jobs:
                   input=json.dumps(payload), text=True, check=True
               )
           EOF
-
-          gh release delete v1.4.5.5 --yes 2>/dev/null || true
-          gh release create v1.4.5.5 dist/BPM-Music.apk dist/BPM-Music.exe \
-            --title "BPM Music v1.4.5.5 (Android APK & Windows EXE)" \
-            --notes "Standalone Android APK (Capacitor) and single-file Windows EXE (.NET 8 WebView2) for BPM Music."

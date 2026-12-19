@@ -1,0 +1,96 @@
+name: Generate BPM Music Icons
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-icons:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python & Pillow
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Pillow
+        run: pip install pillow
+
+      - name: Render bpm192.png, bpm512.png, and bpm512.ico
+        run: |
+          python - << 'EOF'
+          import math
+          from PIL import Image, ImageDraw, ImageFilter
+
+          def render_icon(size):
+              s = size / 512.0
+              img = Image.new("RGBA", (size, size), (11, 17, 32, 255))
+              draw = ImageDraw.Draw(img)
+
+              # Subtle ICU monitor grid
+              step = int(64 * s)
+              line_w = max(1, int(round(2 * s)))
+              for g in range(step, size, step):
+                  draw.line([(g, 0), (g, size)], fill=(148, 163, 184, 26), width=line_w)
+                  draw.line([(0, g), (size, g)], fill=(148, 163, 184, 26), width=line_w)
+
+              # Smooth Gaussian Normal Sinus PQRST curve (exact 1:1 proportions)
+              def gauss(x, mu, sigma, amp):
+                  return amp * math.exp(-((x - mu) / sigma) ** 2)
+
+              pts = []
+              mid_y = 266.0
+              for px in range(int(34 * s), int(478 * s) + 1):
+                  t = (px / s) / 512.0 * 140.0
+                  y = (
+                      mid_y
+                      + gauss(t, 28, 6.5, -24)   # P wave
+                      + gauss(t, 52, 2.2, 22)    # Q dip
+                      + gauss(t, 57, 2.6, -158)  # R spike
+                      + gauss(t, 62, 2.8, 96)    # S dip
+                      + gauss(t, 98, 11.5, -46)  # T wave
+                  )
+                  pts.append((px, y * s))
+
+              # Neon green glow layer
+              glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+              gdraw = ImageDraw.Draw(glow)
+              gdraw.line(pts, fill=(34, 197, 94, 210), width=max(5, int(round(24 * s))), joint="curve")
+              glow = glow.filter(ImageFilter.GaussianBlur(radius=max(2, 10 * s)))
+              img = Image.alpha_composite(img, glow)
+
+              # Crisp bright green core trace
+              core = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+              cdraw = ImageDraw.Draw(core)
+              cdraw.line(pts, fill=(74, 222, 128, 255), width=max(3, int(round(13 * s))), joint="curve")
+              img = Image.alpha_composite(img, core)
+
+              # Light grey outer border line
+              final = img.convert("RGB")
+              fdraw = ImageDraw.Draw(final)
+              bw = max(3, int(round(12 * s)))
+              for i in range(bw):
+                  fdraw.rectangle([i, i, size - 1 - i, size - 1 - i], outline=(203, 213, 225))
+
+              return final
+
+          icon512 = render_icon(512)
+          icon192 = render_icon(192)
+
+          icon512.save("bpm512.png", format="PNG")
+          icon192.save("bpm192.png", format="PNG")
+          icon512.save("bpm512.ico", format="ICO", sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
+          EOF
+
+      - name: Commit generated icons to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@github.com"
+          git add bpm192.png bpm512.png bpm512.ico
+          git commit -m "Add generated bpm192.png, bpm512.png, and bpm512.ico" || exit 0
+          git push

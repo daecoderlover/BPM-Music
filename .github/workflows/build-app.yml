@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android-apk:
@@ -57,7 +57,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
   build-windows-exe:
-    name: Build Windows EXE (.NET 8 WebView2)
+    name: Build Standalone Windows EXE (.NET 8 WebView2)
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -67,7 +67,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Download Assets via GitHub API & Build .NET WebView2 EXE
+      - name: Download Assets via GitHub API & Build Single-File EXE
         run: |
           mkdir BpmMusicWin
           cd BpmMusicWin
@@ -77,8 +77,6 @@ jobs:
 
           mkdir www
           gh api "repos/${{ github.repository }}/contents/index.html" -H "Accept: application/vnd.github.raw" > www\index.html
-          try { gh api "repos/${{ github.repository }}/contents/bpm192.png" -H "Accept: application/vnd.github.raw" > www\bpm192.png } catch {}
-          try { gh api "repos/${{ github.repository }}/contents/bpm512.png" -H "Accept: application/vnd.github.raw" > www\bpm512.png } catch {}
           try { gh api "repos/${{ github.repository }}/contents/bpm512.ico" -H "Accept: application/vnd.github.raw" > app.ico } catch {}
 
           $csproj = @"
@@ -91,13 +89,12 @@ jobs:
               <Nullable>enable</Nullable>
               <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
               <PublishSingleFile>true</PublishSingleFile>
+              <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
               <SelfContained>false</SelfContained>
             </PropertyGroup>
             <ItemGroup>
               <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
-              <Content Include="www\**\*">
-                <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-              </Content>
+              <EmbeddedResource Include="www\index.html" LogicalName="index.html" />
             </ItemGroup>
           </Project>
           "@
@@ -134,8 +131,9 @@ jobs:
                   form.Load += async (_, _) =>
                   {
                       await webView.EnsureCoreWebView2Async();
-                      string htmlPath = Path.Combine(AppContext.BaseDirectory, "www", "index.html");
-                      webView.CoreWebView2.Navigate(new Uri(htmlPath).AbsoluteUri);
+                      using var stream = typeof(Program).Assembly.GetManifestResourceStream("index.html")!;
+                      using var reader = new StreamReader(stream);
+                      webView.NavigateToString(await reader.ReadToEndAsync());
                   };
 
                   Application.Run(form);
@@ -150,4 +148,49 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BPM-Music-Windows-EXE
-          path: publish-win\**\*
+          path: publish-win\BpmMusic.exe
+
+  publish-release:
+    name: Commit to Repo & Publish GitHub Release
+    needs: [build-android-apk, build-windows-exe]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download Built Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Commit APK & EXE to Repo & Create Public Release
+        run: |
+          python3 - << 'EOF'
+          import base64, json, os, shutil, subprocess
+
+          os.makedirs("dist", exist_ok=True)
+          shutil.copy("release-assets/BPM-Music-Android-APK/app-debug.apk", "dist/BPM-Music.apk")
+          shutil.copy("release-assets/BPM-Music-Windows-EXE/BpmMusic.exe", "dist/BPM-Music.exe")
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          for fname in ["BPM-Music.apk", "BPM-Music.exe"]:
+              local_path = os.path.join("dist", fname)
+              repo_path = f"downloads/{fname}"
+              with open(local_path, "rb") as f:
+                  b64 = base64.b64encode(f.read()).decode("ascii")
+              sha_check = subprocess.run(
+                  ["gh", "api", f"repos/{repo}/contents/{repo_path}", "--jq", ".sha"],
+                  capture_output=True, text=True
+              )
+              payload = {"message": f"Update {repo_path}", "content": b64}
+              if sha_check.returncode == 0 and sha_check.stdout.strip():
+                  payload["sha"] = sha_check.stdout.strip()
+              subprocess.run(
+                  ["gh", "api", "-X", "PUT", f"repos/{repo}/contents/{repo_path}", "--input", "-"],
+                  input=json.dumps(payload), text=True, check=True
+              )
+          EOF
+
+          gh release delete v1.4.5.5 --yes 2>/dev/null || true
+          gh release create v1.4.5.5 dist/BPM-Music.apk dist/BPM-Music.exe \
+            --title "BPM Music v1.4.5.5 (Android APK & Windows EXE)" \
+            --notes "Standalone Android APK (Capacitor) and single-file Windows EXE (.NET 8 WebView2) for BPM Music."

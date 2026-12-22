@@ -537,6 +537,45 @@
       </div>
     </div>
   </div>
+
+  <!-- v1.5 Auto Sequence Modal (Editable Step Seconds) -->
+  <div id="sequence-modal" class="modal-backdrop" onclick="closeSequenceModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-top">
+        <h2>🎬 Auto Rhythm Sequences</h2>
+        <button type="button" class="close-btn" onclick="closeSequenceModal()">✕</button>
+      </div>
+      <p style="font-size:12.5px; color:#94A3B8; margin-bottom:12px;">Customize the seconds for every stage before starting:</p>
+
+      <!-- 1. Code BLUE Sequence -->
+      <div style="background:#020617; border:1px solid rgba(239,68,68,0.4); border-radius:12px; padding:12px; margin-bottom:12px;">
+        <div style="font-size:14px; font-weight:800; color:#FCA5A5; margin-bottom:4px;">🚨 Code BLUE Sequence (Branching CPR)</div>
+        <p style="font-size:11.5px; color:#CBD5E1; margin-bottom:10px;">Sinus → Coarse V-Fib (if CPR starts in window → CPR + Shock to ROSC; if NO CPR → V-Fib thins to Fine VF → Asystole) → Final 3s Sinus!</p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+          <div class="field" style="margin:0;"><label>1. Start Sinus (sec)</label><input type="number" id="cb-s1" value="5" min="1" /></div>
+          <div class="field" style="margin:0;"><label>2. V-Fib CPR Window (sec)</label><input type="number" id="cb-s2" value="12" min="2" /></div>
+          <div class="field" style="margin:0;"><label>3. Thin → Asystole (sec)</label><input type="number" id="cb-s3" value="40" min="5" /></div>
+          <div class="field" style="margin:0;"><label>4. Asystole Hold (sec)</label><input type="number" id="cb-s4" value="12" min="1" /></div>
+          <div class="field" style="margin:0; grid-column:span 2;"><label>5. End ROSC Sinus (sec)</label><input type="number" id="cb-s5" value="3" min="1" /></div>
+        </div>
+        <button type="button" class="btn-primary" style="width:100%; background:#DC2626;" onclick="startHeartSequence('codeblue')">▶ Start Code BLUE Sequence</button>
+      </div>
+
+      <!-- 2. Zombie Outbreak Sequence -->
+      <div style="background:#020617; border:1px solid rgba(168,85,247,0.45); border-radius:12px; padding:12px;">
+        <div style="font-size:14px; font-weight:800; color:#D8B4FE; margin-bottom:4px;">🧟 Zombie Sequence (Inverted P Wave)</div>
+        <p style="font-size:11.5px; color:#CBD5E1; margin-bottom:10px;">Sinus → Infected (Junctional) → Zombie Inverted P Wave → Asystole → Zombie Reanimation!</p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+          <div class="field" style="margin:0;"><label>1. Start Sinus (sec)</label><input type="number" id="zb-s1" value="5" min="1" /></div>
+          <div class="field" style="margin:0;"><label>2. Infected Junctional (sec)</label><input type="number" id="zb-s2" value="12" min="1" /></div>
+          <div class="field" style="margin:0;"><label>3. Zombie Inv. P (sec)</label><input type="number" id="zb-s3" value="12" min="1" /></div>
+          <div class="field" style="margin:0;"><label>4. Asystole (sec)</label><input type="number" id="zb-s4" value="12" min="1" /></div>
+          <div class="field" style="margin:0; grid-column:span 2;"><label>5. Zombie Again (sec)</label><input type="number" id="zb-s5" value="12" min="1" /></div>
+        </div>
+        <button type="button" class="btn-primary" style="width:100%; background:#7E22CE;" onclick="startHeartSequence('zombie')">▶ Start Zombie Sequence</button>
+      </div>
+    </div>
+  </div>
 <!-- === END PART 2 OF 5 === -->
 <!-- === START PART 3 OF 5: STATE, STORAGE, AUDIO & CARD RENDERER === -->
   <script>
@@ -2706,12 +2745,12 @@
     }
 
     // High-resolution waveform generator for all rhythms
-    function sampleRhythmY(rhythm, blockDeg, absX, midY) {
+    function sampleRhythmY(rhythm, blockDeg, absX, midY, thinFactor = 1) {
       const t = ((absX % 140) + 140) % 140;
       const cr = getCustomRhythm(rhythm);
       if (cr) {
-      return evalCustomBeatY(t, cr.points, midY);
-      } 
+        return evalCustomBeatY(t, cr.points, midY);
+      }
 
       if (rhythm === 'asystole') {
         return midY + Math.sin(absX * 0.04) * 1.1 + Math.cos(absX * 0.17) * 0.4;
@@ -2720,7 +2759,7 @@
       if (rhythm === 'vfib') {
         const env = 0.75 + 0.35 * Math.sin(absX * 0.025);
         const chaos = Math.sin(absX * 0.23) * 18 + Math.cos(absX * 0.47) * 11 + Math.sin(absX * 0.83) * 6;
-        return midY + chaos * env;
+        return midY + chaos * env * thinFactor;
       }
 
       if (rhythm === 'finevfib') {
@@ -2875,6 +2914,9 @@
         return midY + fastWave * twist;
       }
 
+      if (rhythm === 'zombie_invp') {
+        return midY + ecgGauss(t, 24, 5.5, 11.5) + ecgGauss(t, 43, 1.9, 6.5) + ecgGauss(t, 47, 2.2, -42) + ecgGauss(t, 51, 2.3, 27) + ecgGauss(t, 82, 9.5, -13.5);
+      }
 
       // Default: Crisp Normal Sinus / Tach / Bach PQRST wave
       const pWave = ecgGauss(t, 24, 5.5, -7.5);
@@ -2916,7 +2958,7 @@
 
       for (let s = 0; s < steps; s++) {
         h.phase += subStep;
-        let offsetY = sampleRhythmY(drawRhythm, h.blockDeg, h.phase, 0);
+        let offsetY = sampleRhythmY(drawRhythm, h.blockDeg, h.phase, 0, h.vfibThinFactor || 1);  
         let ptColor = color;
 
         if (h.shockSpike && h.shockSpike > 0) {

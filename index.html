@@ -810,8 +810,10 @@
     function renderHearts() {
       const grid = document.getElementById('hearts-grid');
       const empty = document.getElementById('empty-state');
+      const openMenuEl = document.querySelector('.dots-menu.open');
+      const openMenuId = openMenuEl ? openMenuEl.id : null;
       empty.style.display = hearts.length ? 'none' : 'block';
-
+      
       grid.innerHTML = hearts.map(h => {
         const color = getHeartColor(h);
         const crObj = getCustomRhythm(h.rhythm);
@@ -887,6 +889,11 @@
             </div>
           </div>`;
       }).join('');
+
+      if (openMenuId) {
+        const restoredMenu = document.getElementById(openMenuId);
+        if (restoredMenu) restoredMenu.classList.add('open');
+      }
     }
 // END PART 3 OF 5
 // START PART 4 OF 5: SLIDER, RHYTHM MENU, 50/50 RESUSCITATION & VIDEO RECORDER

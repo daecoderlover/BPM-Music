@@ -298,7 +298,7 @@
     </div>
     <div id="achievements-list"></div>
     <div style="text-align:center; padding:16px; color:#38BDF8; font-size:13px; font-weight:700; border:1px dashed rgba(56,189,248,0.35); border-radius:12px; margin-top:8px;">
-      ✨ More achievements coming at v1.5!
+      ✨ More achievements coming at v2.0!
     </div>
   </section>
 
@@ -420,6 +420,17 @@
           <span id="cr-point-info">Tap a dot to drag, or tap line to add dot</span>
           <button type="button" class="btn-mute" style="padding:4px 9px; font-size:11.5px;" onclick="deleteSelectedCrPoint()">Remove Dot</button>
         </div>
+      </div>
+
+      <div class="field">
+        <label>🎵 Custom Sound Beat</label>
+        <select id="cr-sound" style="width:100%; padding:9px; border-radius:8px; background:#020617; border:1px solid rgba(255,255,255,0.16); color:#F8FAFC; font-size:13.5px;">
+          <option value="icu">ICU Monitor Beep (Default)</option>
+          <option value="lubdub">Deep Heart Lub-Dub</option>
+          <option value="bass808">808 Sub Bass Beat</option>
+          <option value="synth">Retro Synth Chime</option>
+          <option value="zombie">Zombie Eerie Sub-Pulse</option>
+        </select>
       </div>
 
       <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#CBD5E1; margin-bottom:14px; cursor:pointer;">
@@ -569,21 +580,40 @@
       if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
     }
 
-    function playMonitorBeep(freq = 880, duration = 0.045, type = 'sine', gainVal = 0.14) {
+    function playMonitorBeep(freq = 880, duration = 0.045, type = 'sine', gainVal = 0.14, soundPreset = 'icu') {
       if (!audioEnabled) return;
       ensureAudio();
       if (!audioCtx) return;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      if (audioDest) gain.connect(audioDest);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration);
+      const now = audioCtx.currentTime;
+
+      const triggerTone = (f, dur, oscType, gVal, delay = 0, slideTo = null) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = oscType;
+        osc.frequency.setValueAtTime(f, now + delay);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + delay + dur);
+        gain.gain.setValueAtTime(gVal, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (audioDest) gain.connect(audioDest);
+        osc.start(now + delay);
+        osc.stop(now + delay + dur);
+      };
+
+      if (soundPreset === 'lubdub') {
+        triggerTone(115, 0.075, 'sine', 0.24, 0, 62);
+        triggerTone(92, 0.085, 'triangle', 0.2, 0.11, 50);
+      } else if (soundPreset === 'bass808') {
+        triggerTone(145, 0.18, 'sine', 0.28, 0, 42);
+      } else if (soundPreset === 'synth') {
+        triggerTone(523.25, 0.07, 'triangle', 0.15, 0);
+        triggerTone(659.25, 0.09, 'sine', 0.13, 0.055);
+      } else if (soundPreset === 'zombie') {
+        triggerTone(195, 0.16, 'sawtooth', 0.14, 0, 118);
+      } else {
+        triggerTone(freq, duration, type, gainVal, 0);
+      }
     }
 
     function toggleAudio() {
@@ -600,7 +630,11 @@
         blockDeg: h.blockDeg, vtachBpm: h.vtachBpm, pvtBpm: h.pvtBpm,
         rhythm: h.rhythm === 'cpr' ? h.prevRhythm : h.rhythm,
         prevRhythm: h.prevRhythm,
-        bpm: h.bpm
+        bpm: h.bpm,
+        soundPreset: h.soundPreset || 'icu',
+        showSpo2: !!h.showSpo2,
+        showEeg: !!h.showEeg,
+        eegMode: h.eegMode || 'awake'
       }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
     }
@@ -610,6 +644,10 @@
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
         saved.forEach(h => hearts.push({
           ...h,
+          soundPreset: h.soundPreset || 'icu',
+          showSpo2: !!h.showSpo2,
+          showEeg: !!h.showEeg,
+          eegMode: h.eegMode || 'awake',
           cprTimeout: null,
           cprCount: 0,
           phase: 0,
@@ -619,28 +657,29 @@
     }
 
     const RHYTHM_META = {
-      normal:      { label: 'Normal Sinus Rhythm', color: '#22C55E', shockable: false },
-      sinusattr:   { label: 'Sinus Arrhythmia',    color: '#22C55E', shockable: false },
-      exercise:    { label: 'Sinus Exercise',      color: '#22C55E', shockable: false },
-      pvc:         { label: 'Sinus + PVC',         color: '#22C55E', shockable: false },
-      tach:        { label: 'Sinus Tach',          color: '#EAB308', shockable: false },
-      bach:        { label: 'Sinus Bach',          color: '#A855F7', shockable: false },
-      junctional:  { label: 'Junctional Rhythm',   color: '#A855F7', shockable: false },
-      stelevation: { label: 'ST Elevation',        color: '#EF4444', shockable: false },
-      heartblock:  { label: 'Heart Block',         color: '#EAB308', shockable: false },
-      agonal:      { label: 'Agonal Rhythm',       color: '#EF4444', shockable: false },
-      asystole:    { label: 'Asystole',            color: '#FFFFFF', shockable: false },
-      vpaced:      { label: 'V-Paced',             color: '#38BDF8', shockable: false },
-      vtach:       { label: 'V-Tach',              color: '#EF4444', shockable: false },
-      torsades:    { label: 'Torsades de Pointes', color: '#EF4444', shockable: true  },
-      svt:         { label: 'SVT',                 color: '#EAB308', shockable: false },
-      vfib:        { label: 'V-Fib',               color: '#EF4444', shockable: true  },
-      afib:        { label: 'A-Fib',               color: '#F97316', shockable: false },
-      aflutter:    { label: 'Atrial Flutter',      color: '#F97316', shockable: false },
-      finevfib:    { label: 'Fine VF',             color: '#EF4444', shockable: true  },
-      pea:         { label: 'PEA',                 color: '#EF4444', shockable: false },
-      pulselessvt: { label: 'Pulseless VT',        color: '#EF4444', shockable: true  },
-      cpr:         { label: 'CPR Rhythm',          color: '#38BDF8', shockable: false }
+      normal:      { label: 'Normal Sinus Rhythm',    color: '#22C55E', shockable: false },
+      sinusattr:   { label: 'Sinus Arrhythmia',       color: '#22C55E', shockable: false },
+      exercise:    { label: 'Sinus Exercise',         color: '#22C55E', shockable: false },
+      pvc:         { label: 'Sinus + PVC',            color: '#22C55E', shockable: false },
+      tach:        { label: 'Sinus Tach',             color: '#EAB308', shockable: false },
+      bach:        { label: 'Sinus Bach',             color: '#A855F7', shockable: false },
+      junctional:  { label: 'Junctional Rhythm',      color: '#A855F7', shockable: false },
+      zombie_invp: { label: 'Zombie Inverted P Wave', color: '#A855F7', shockable: false },
+      stelevation: { label: 'ST Elevation',           color: '#EF4444', shockable: false },
+      heartblock:  { label: 'Heart Block',            color: '#EAB308', shockable: false },
+      agonal:      { label: 'Agonal Rhythm',          color: '#EF4444', shockable: false },
+      asystole:    { label: 'Asystole',               color: '#FFFFFF', shockable: false },
+      vpaced:      { label: 'V-Paced',                color: '#38BDF8', shockable: false },
+      vtach:       { label: 'V-Tach',                 color: '#EF4444', shockable: false },
+      torsades:    { label: 'Torsades de Pointes',    color: '#EF4444', shockable: true  },
+      svt:         { label: 'SVT',                    color: '#EAB308', shockable: false },
+      vfib:        { label: 'V-Fib',                  color: '#EF4444', shockable: true  },
+      afib:        { label: 'A-Fib',                  color: '#F97316', shockable: false },
+      aflutter:    { label: 'Atrial Flutter',         color: '#F97316', shockable: false },
+      finevfib:    { label: 'Fine VF',                color: '#EF4444', shockable: true  },
+      pea:         { label: 'PEA',                    color: '#EF4444', shockable: false },
+      pulselessvt: { label: 'Pulseless VT',           color: '#EF4444', shockable: true  },
+      cpr:         { label: 'CPR Rhythm',             color: '#38BDF8', shockable: false }
     };
 
     function openCreateModal() { document.getElementById('create-modal').classList.add('open'); }
@@ -672,6 +711,10 @@
         rhythm: 'normal',
         prevRhythm: 'normal',
         bpm: Math.round((normMin + normMax) / 2),
+        soundPreset: 'icu',
+        showSpo2: false,
+        showEeg: false,
+        eegMode: 'awake',
         cprTimeout: null,
         cprCount: 0,
         phase: 0,
@@ -717,7 +760,7 @@
       }
       return RHYTHM_META[h.rhythm].label;
     }
-    
+
     function getBpmDisplay(h) {
       if (h.rhythm === 'vfib' || h.rhythm === 'finevfib') return '---';
       if (h.rhythm === 'asystole') return '0';
@@ -751,7 +794,32 @@
                 <div class="bpm-sub">BPM</div>
               </div>
             </div>
+            ${h.seqState ? `<div class="seq-pill">🎬 ${h.seqState.label} (${h.seqState.secLeft}s)</div>` : ''}
             <canvas class="ecg-canvas" id="canvas-${h.id}" width="360" height="110"></canvas>
+            ${h.showSpo2 ? `
+              <div class="aux-panel">
+                <div class="aux-head" style="color:#38BDF8;">
+                  <span>🫁 SpO2 PLETHYSMOGRAPH</span>
+                  <span id="spo2-val-${h.id}">${getSpo2Display(h)}%</span>
+                </div>
+                <canvas class="aux-canvas" id="spo2-canvas-${h.id}" width="340" height="54"></canvas>
+              </div>` : ''}
+            ${h.showEeg ? `
+              <div class="aux-panel">
+                <div class="aux-head" style="color:#C084FC;">
+                  <span>🧠 BRAIN WAVES (EEG)</span>
+                  <select class="eeg-select" onchange="setHeartEegMode(${h.id}, this.value)">
+                    <option value="awake" ${h.eegMode === 'awake' ? 'selected' : ''}>Awake (Beta)</option>
+                    <option value="light" ${h.eegMode === 'light' ? 'selected' : ''}>Light Sleep (Theta)</option>
+                    <option value="deep" ${h.eegMode === 'deep' ? 'selected' : ''}>Deep Sleep (Delta)</option>
+                    <option value="rem" ${h.eegMode === 'rem' ? 'selected' : ''}>REM Sleep</option>
+                    <option value="anesthesia" ${h.eegMode === 'anesthesia' ? 'selected' : ''}>Anesthesia</option>
+                    <option value="stroke" ${h.eegMode === 'stroke' ? 'selected' : ''}>Stroke (Slowing)</option>
+                    <option value="falsecpr" ${h.eegMode === 'falsecpr' ? 'selected' : ''}>False-Alarm CPR</option>
+                  </select>
+                </div>
+                <canvas class="aux-canvas" id="eeg-canvas-${h.id}" width="340" height="54"></canvas>
+              </div>` : ''}
             <div class="card-footer">
               ${showSlider
                 ? `<div class="bpm-slider-wrap"><span>BPM</span><input type="range" min="${minSlider}" max="${maxSlider}" value="${h.bpm}" oninput="updateHeartBpm(${h.id}, this.value)" /></div>`
@@ -760,11 +828,15 @@
                 <button type="button" class="dots-btn" onclick="toggleDotsMenu(event, ${h.id})">⋮</button>
                 <div class="dots-menu" id="menu-${h.id}" onclick="event.stopPropagation()">
                   <button type="button" class="menu-action" onclick="openRhythmModal(${h.id})">Change to...</button>
+                  <button type="button" class="menu-action" style="color:#FDE047;" onclick="openSequenceModal(${h.id})">${h.seqState ? '⏹ Stop Sequence' : '🎬 Auto Sequences...'}</button>
+                  <button type="button" class="menu-action" style="color:#7DD3FC;" onclick="toggleHeartSpo2(${h.id})">${h.showSpo2 ? '🫁 Hide SpO2' : '🫁 Show SpO2'}</button>
+                  <button type="button" class="menu-action" style="color:#D8B4FE;" onclick="toggleHeartEeg(${h.id})">${h.showEeg ? '🧠 Hide Brain Waves (EEG)' : '🧠 Show Brain Waves (EEG)'}</button>
+                  <button type="button" class="menu-action" style="color:#86EFAC;" onclick="cycleHeartSound(${h.id})">🎵 Beat Sound: ${(h.soundPreset || 'icu').toUpperCase()}</button>
                   <button type="button" class="menu-action cpr-btn" onclick="pressCPR(${h.id})">CPR (Tap 100-120 BPM)</button>
                   <button type="button" class="menu-action" style="background:rgba(56,189,248,0.16); color:#38BDF8;" onclick="toggleAutoCprPrompt(${h.id})">${h.autoCpr ? '⏹ Stop Auto CPR' : '🤖 Auto CPR (105 BPM)'}</button>
                   <button type="button" class="menu-action" style="background:rgba(249,115,22,0.18); color:#FDBA74;" onclick="pressAdrenaline(${h.id})">💉 Adrenaline Boost</button>
                   <button type="button" class="menu-action" style="background:rgba(34,197,94,0.18); color:#86EFAC;" onclick="pressExercise(${h.id})">🏃 Do Exercise</button>
-                    ${isRec
+                  ${isRec
                     ? `<button type="button" class="menu-action" style="background:rgba(250,204,21,0.18); color:#FDE047;" onclick="togglePauseRecording()">${recPaused ? '▶ Resume Recording' : '⏸ Pause Recording'}</button>
                        <button type="button" class="menu-action" style="background:rgba(56,189,248,0.18); color:#7DD3FC;" onclick="openRecStudioModal()">💬 Math &amp; Comment Labels</button>
                        <button type="button" class="menu-action rec-btn" onclick="stopActiveRecording()">⏹ Stop &amp; Edit Video</button>`
@@ -837,6 +909,7 @@
         { key: 'tach',        name: `Sinus Tach (${h.tachBpm} BPM)`,          color: '#EAB308' },
         { key: 'bach',        name: `Sinus Bach (${h.bachBpm} BPM)`,          color: '#A855F7' },
         { key: 'junctional',  name: 'Junctional Rhythm (No P-Wave)',          color: '#A855F7' },
+        { key: 'zombie_invp', name: 'Zombie Inverted P Wave',                 color: '#A855F7' },
         { key: 'stelevation', name: 'ST Elevation',                           color: '#EF4444' },
         { key: 'heartblock',  name: `Heart Block (Degree ${h.blockDeg})`,     color: '#EAB308' },
         { key: 'asystole',    name: 'Asystole',                               color: '#FFFFFF' },
@@ -872,6 +945,8 @@
       const h = hearts.find(item => item.id === activeHeartId);
       if (!h) return;
       h.autoCpr = false;
+      h.seqState = null;
+      h.vfibThinFactor = 1;
       clearTimeout(h.cprTimeout);
       h.cprCount = 0;
 
@@ -880,6 +955,7 @@
         h.rhythm = cr.key;
         h.prevRhythm = cr.key;
         h.bpm = cr.bpm || 80;
+        if (cr.soundPreset) h.soundPreset = cr.soundPreset;
         h.nextBeatAt = performance.now() + (60000 / h.bpm);
         saveHearts();
         closeRhythmModal();
@@ -898,6 +974,7 @@
       else if (key === 'aflutter') h.bpm = 150;
       else if (key === 'svt') h.bpm = 180;
       else if (key === 'junctional') h.bpm = 50;
+      else if (key === 'zombie_invp') { h.bpm = 62; unlockAchievement('zombie_p'); }
       else if (key === 'torsades') h.bpm = 220;
       else if (key === 'sinusattr' || key === 'pvc') h.bpm = Math.round((h.normMin + h.normMax) / 2);
       else if (key === 'vpaced') h.bpm = 70;
@@ -918,6 +995,19 @@
       clearTimeout(h.cprTimeout);
       h.cprCount = 0;
       h.shockSpike = 4;
+
+      if (h.seqState && h.seqState.type === 'codeblue' && h.seqState.cprStarted) {
+        h.rhythm = 'normal';
+        h.prevRhythm = 'normal';
+        h.bpm = Math.round((h.normMin + h.normMax) / 2);
+        h.autoCpr = false;
+        h.seqState = null;
+        h.vfibThinFactor = 1;
+        saveHearts();
+        renderHearts();
+        return;
+      }
+
       h.rhythm = 'asystole';
       h.prevRhythm = 'asystole';
       h.autoCpr = false;
@@ -926,7 +1016,6 @@
       renderHearts();
     }
 
-    // Tap-Driven CPR: 1 tap = 1 compression wave; 100-120 BPM = good flow, <100 = low flow, >120 = no blood to brain
     function pressCPR(id) {
       const h = hearts.find(item => item.id === id);
       if (!h) return;
@@ -938,6 +1027,11 @@
         h.lastCprTap = 0;
         h.cprRate = 0;
         h.rhythm = 'cpr';
+      }
+
+      if (h.seqState && h.seqState.type === 'codeblue' && h.seqState.stage === 2) {
+        h.seqState.cprStarted = true;
+        h.seqState.label = 'Code BLUE: CPR Active — Shock to ROSC!';
       }
 
       if (h.lastCprTap > 0) {
@@ -969,33 +1063,25 @@
 
         if (h.prevRhythm === 'asystole' && goodTaps >= 5) {
           if (roll < 0.5) {
-            h.rhythm = 'normal';
-            h.prevRhythm = 'normal';
+            h.rhythm = 'normal'; h.prevRhythm = 'normal';
             h.bpm = Math.round((h.normMin + h.normMax) / 2);
             playMonitorBeep(980, 0.14, 'sine', 0.18);
           } else if (roll < 0.78) {
-            h.rhythm = 'pea';
-            h.prevRhythm = 'pea';
-            h.bpm = 75;
+            h.rhythm = 'pea'; h.prevRhythm = 'pea'; h.bpm = 75;
           } else {
             h.rhythm = 'asystole';
           }
         } else if ((h.prevRhythm === 'vfib' || h.prevRhythm === 'finevfib') && goodTaps >= 5 && roll < 0.4) {
-          h.rhythm = 'pea';
-          h.prevRhythm = 'pea';
-          h.bpm = 75;
+          h.rhythm = 'pea'; h.prevRhythm = 'pea'; h.bpm = 75;
         } else if (h.prevRhythm === 'pea' && goodTaps >= 5 && roll < 0.6) {
-          h.rhythm = 'normal';
-          h.prevRhythm = 'normal';
+          h.rhythm = 'normal'; h.prevRhythm = 'normal';
           h.bpm = Math.round((h.normMin + h.normMax) / 2);
           playMonitorBeep(980, 0.14, 'sine', 0.18);
         } else {
           h.rhythm = h.prevRhythm;
         }
 
-        h.goodCprCount = 0;
-        h.lastCprTap = 0;
-        h.cprRate = 0;
+        h.goodCprCount = 0; h.lastCprTap = 0; h.cprRate = 0;
         h.nextBeatAt = performance.now() + (h.bpm > 0 ? 60000 / h.bpm : 0);
         saveHearts();
         renderHearts();
@@ -1003,24 +1089,18 @@
     }
 
     let pendingAutoCprHeartId = null;
-
     function closeAutoCprModal() {
       document.getElementById('autocpr-modal').classList.remove('open');
       pendingAutoCprHeartId = null;
     }
-
     function toggleAutoCprPrompt(id) {
       document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
       const h = hearts.find(item => item.id === id);
       if (!h) return;
-      if (h.autoCpr) {
-        stopAutoCpr(h);
-        return;
-      }
+      if (h.autoCpr) { stopAutoCpr(h); return; }
       pendingAutoCprHeartId = id;
       document.getElementById('autocpr-modal').classList.add('open');
     }
-
     function confirmStartAutoCpr() {
       const id = pendingAutoCprHeartId;
       closeAutoCprModal();
@@ -1031,6 +1111,10 @@
       if (h.rhythm !== 'cpr') h.prevRhythm = h.rhythm;
       h.autoCpr = true;
       h.rhythm = 'cpr';
+      if (h.seqState && h.seqState.type === 'codeblue' && h.seqState.stage === 2) {
+        h.seqState.cprStarted = true;
+        h.seqState.label = 'Code BLUE: CPR Active — Shock to ROSC!';
+      }
       h.cprRate = 105;
       h.goodCprCount = 0;
       h.lastCprTap = performance.now();
@@ -1138,7 +1222,7 @@
       renderHearts();
       keepMenuOpen();
     }
-
+    
     function pressExercise(id) {
       const h = hearts.find(item => item.id === id);
       if (!h) return;
@@ -1629,22 +1713,25 @@
       document.addEventListener('touchend', onUp);
     })();
 
-    function saveCustomRhythm() {
-      const name = document.getElementById('cr-name').value.trim();
-      if (!name) { alert('Enter a name for your custom rhythm.'); return; }
-      const cr = {
-        key: 'custom_' + Date.now(),
-        name,
-        color: document.getElementById('cr-color').value || '#22C55E',
-        bpm: Math.max(1, parseInt(document.getElementById('cr-bpm').value, 10) || 80),
-        shockable: document.getElementById('cr-shockable').checked,
-        points: crPoints.map(p => ({ x: p.x, y: p.y }))
-      };
-      customRhythms.push(cr);
-      persistCustomRhythms();
-      closeCustomRhythmModal();
-      setHeartRhythm(cr.key);
-    }
+   function saveCustomRhythm() {
+   const name = document.getElementById('cr-name').value.trim();
+   if (!name) { alert('Enter a name for your custom rhythm.'); return; }
+   const cr = {
+     key: 'custom_' + Date.now(),
+     name,
+     color: document.getElementById('cr-color').value || '#22C55E',
+     bpm: Math.max(1, parseInt(document.getElementById('cr-bpm').value, 10) || 80),
+     soundPreset: document.getElementById('cr-sound').value || 'icu',
+     shockable: document.getElementById('cr-shockable').checked,
+     points: crPoints.map(p => ({ x: p.x, y: p.y }))
+   };
+   customRhythms.push(cr);
+   persistCustomRhythms();
+   unlockAchievement('beat_producer');
+   closeCustomRhythmModal();
+   setHeartRhythm(cr.key);
+ }
+
 
     function deleteCustomRhythm(key) {
       customRhythms = customRhythms.filter(c => c.key !== key);
@@ -2369,113 +2456,208 @@
       }, 1050);
     }
 
-    // ==========================================
-    // v1.3 ACHIEVEMENTS SYSTEM
-    // ==========================================
-    const ACH_STORAGE_KEY = 'bpm_music_achievements_v13';
-    const ACH_CATALOG = [
-      {
-        key: 'rosc',
-        icon: '⚡',
-        title: 'ROSC',
-        desc: 'Achieve Return of Spontaneous Circulation in levels with Semi-Code BLUE (after wrong answers) or Episode 2: Code Blue, Code BLUE!!!'
-      },
-      {
-        key: 'calmer',
-        icon: '🧘',
-        title: 'The Calmer',
-        desc: 'Complete Episode 4: Almost V-Tach!!! Fight or Flight by calming his vagus nerve.'
-      },
-      {
-        key: 'collateral',
-        icon: '🫀',
-        title: 'Collateral Guy',
-        desc: 'Complete Episode 5: Workout Mode — Sinus Exercise (150 BPM) & Resting by stopping for today and eating healthy food.'
-      },
-      {
-        key: 'cousins',
-        icon: '🧬',
-        title: 'Saving Cousins',
-        desc: 'Complete both Episode 3 (Bro has Stroke because of Afib) and Episode 6 (Atrial Flutter — Sawtooth Waves & Treatments).'
-      }
-    ];
+ // ==========================================
+ // v1.5 ACHIEVEMENTS SYSTEM (8 TOTAL)
+ // ==========================================
+ const ACH_STORAGE_KEY = 'bpm_music_achievements_v13';
+ const ACH_CATALOG = [
+   { key: 'rosc', icon: '⚡', title: 'ROSC', desc: 'Achieve Return of Spontaneous Circulation in levels with Semi-Code BLUE or Episode 2: Code Blue, Code BLUE!!!' },
+   { key: 'calmer', icon: '🧘', title: 'The Calmer', desc: 'Complete Episode 4: Almost V-Tach!!! Fight or Flight by calming his vagus nerve.' },
+   { key: 'collateral', icon: '🫀', title: 'Collateral Guy', desc: 'Complete Episode 5: Workout Mode — Sinus Exercise (150 BPM) & Resting by stopping for today and eating healthy food.' },
+   { key: 'cousins', icon: '🧬', title: 'Saving Cousins', desc: 'Complete both Episode 3 (Bro has Stroke because of Afib) and Episode 6 (Atrial Flutter — Sawtooth Waves & Treatments).' },
+   { key: 'zombie_p', icon: '🧟', title: 'Zombie Inverted P Wave', desc: 'Run the Zombie Sequence or use a Zombie Inverted P Wave rhythm on the monitor.' },
+   { key: 'beat_producer', icon: '🎹', title: 'Beat Producer', desc: 'Create a Custom Rhythm with a Custom Sound Beat.' },
+   { key: 'neuro_pulse', icon: '🧠', title: 'Neuro & Pulse Monitor', desc: 'Turn on both optional SpO2 Plethysmograph and Brain Waves (EEG) on a heart.' },
+   { key: 'ep789', icon: '🏥', title: 'ICU Specialist (Ep. 7–9)', desc: 'Complete Episodes 7 (V-Paced), 8 (Sinus + PVCs), and 9 (Real-Life Asystole Revival).' }
+ ];
 
-    function getAchData() {
-      try {
-        return JSON.parse(localStorage.getItem(ACH_STORAGE_KEY) || '{"unlocked":{},"wonAfib":false,"wonFlutter":false}');
-      } catch (e) {
-        return { unlocked: {}, wonAfib: false, wonFlutter: false };
-      }
-    }
+ function getAchData() {
+   try {
+     return JSON.parse(localStorage.getItem(ACH_STORAGE_KEY) || '{"unlocked":{}}');
+   } catch (e) { return { unlocked: {} }; }
+ }
+ function saveAchData(data) { localStorage.setItem(ACH_STORAGE_KEY, JSON.stringify(data)); }
 
-    function saveAchData(data) {
-      localStorage.setItem(ACH_STORAGE_KEY, JSON.stringify(data));
-    }
+ let achToastTimer = null;
+ function unlockAchievement(key) {
+   const data = getAchData();
+   if (data.unlocked[key]) return;
+   data.unlocked[key] = Date.now();
+   saveAchData(data);
+   const meta = ACH_CATALOG.find(a => a.key === key);
+   if (meta) {
+     playMonitorBeep(1046, 0.12, 'sine', 0.18);
+     setTimeout(() => playMonitorBeep(1318, 0.18, 'sine', 0.18), 130);
+     const toast = document.getElementById('ach-toast');
+     if (toast) {
+       toast.textContent = `🏆 Achievement Unlocked: ${meta.title}!`;
+       toast.classList.add('show');
+       clearTimeout(achToastTimer);
+       achToastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+     }
+   }
+   renderAchievements();
+ }
 
-    let achToastTimer = null;
-    function unlockAchievement(key) {
-      const data = getAchData();
-      if (data.unlocked[key]) return;
-      data.unlocked[key] = Date.now();
-      saveAchData(data);
+ function markEpisodeWon(mode) {
+   const data = getAchData();
+   if (mode === 'fightorflight') unlockAchievement('calmer');
+   if (mode === 'exercise_mg') unlockAchievement('collateral');
+   if (mode === 'stroke') { data.wonAfib = true; saveAchData(data); if (data.wonFlutter) unlockAchievement('cousins'); }
+   if (mode === 'aflutter_mg') { data.wonFlutter = true; saveAchData(data); if (data.wonAfib) unlockAchievement('cousins'); }
+   if (mode === 'vpaced_mg') data.wonEp7 = true;
+   if (mode === 'pvc_mg') data.wonEp8 = true;
+   if (mode === 'asystole_mg') data.wonEp9 = true;
+   saveAchData(data);
+   if (data.wonEp7 && data.wonEp8 && data.wonEp9) unlockAchievement('ep789');
+ }
 
-      const meta = ACH_CATALOG.find(a => a.key === key);
-      if (meta) {
-        playMonitorBeep(1046, 0.12, 'sine', 0.18);
-        setTimeout(() => playMonitorBeep(1318, 0.18, 'sine', 0.18), 130);
-        const toast = document.getElementById('ach-toast');
-        if (toast) {
-          toast.textContent = `🏆 Achievement Unlocked: ${meta.title}!`;
-          toast.classList.add('show');
-          clearTimeout(achToastTimer);
-          achToastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
-        }
-      }
-      renderAchievements();
-    }
+ function renderAchievements() {
+   const listEl = document.getElementById('achievements-list');
+   const countEl = document.getElementById('ach-count-label');
+   if (!listEl) return;
+   const data = getAchData();
+   const unlockedCount = ACH_CATALOG.filter(a => data.unlocked[a.key]).length;
+   if (countEl) countEl.textContent = `${unlockedCount} / ${ACH_CATALOG.length} Unlocked`;
 
-    function markEpisodeWon(mode) {
-      const data = getAchData();
-      if (mode === 'fightorflight') unlockAchievement('calmer');
-      if (mode === 'exercise_mg') unlockAchievement('collateral');
-      if (mode === 'stroke') {
-        data.wonAfib = true;
-        saveAchData(data);
-        if (data.wonFlutter) unlockAchievement('cousins');
-      }
-      if (mode === 'aflutter_mg') {
-        data.wonFlutter = true;
-        saveAchData(data);
-        if (data.wonAfib) unlockAchievement('cousins');
-      }
-    }
+   listEl.innerHTML = ACH_CATALOG.map(a => {
+     const isDone = !!data.unlocked[a.key];
+     return `
+       <div class="ach-card ${isDone ? 'unlocked' : ''}">
+         <div class="ach-icon">${isDone ? a.icon : '🔒'}</div>
+         <div>
+           <span class="ach-status">${isDone ? 'UNLOCKED' : 'LOCKED'}</span>
+           <div style="font-size:15.5px; font-weight:800; color:#F8FAFC; margin-bottom:3px;">${a.title}</div>
+           <div style="font-size:12.5px; color:#CBD5E1; line-height:1.4;">${a.desc}</div>
+         </div>
+       </div>`;
+   }).join('');
+ }
 
-    function renderAchievements() {
-      const listEl = document.getElementById('achievements-list');
-      const countEl = document.getElementById('ach-count-label');
-      if (!listEl) return;
-      const data = getAchData();
-      const unlockedCount = ACH_CATALOG.filter(a => data.unlocked[a.key]).length;
-      if (countEl) countEl.textContent = `${unlockedCount} / ${ACH_CATALOG.length} Unlocked`;
+ // ==========================================
+ // v1.5 AUTO SEQUENCES, SPO2, EEG & SOUNDS
+ // ==========================================
+ function toggleHeartSpo2(id) {
+   document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
+   const h = hearts.find(x => x.id === id);
+   if (!h) return;
+   h.showSpo2 = !h.showSpo2;
+   if (h.showSpo2 && h.showEeg) unlockAchievement('neuro_pulse');
+   saveHearts(); renderHearts();
+ }
+ function toggleHeartEeg(id) {
+   document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
+   const h = hearts.find(x => x.id === id);
+   if (!h) return;
+   h.showEeg = !h.showEeg;
+   if (!h.eegMode) h.eegMode = 'awake';
+   if (h.showSpo2 && h.showEeg) unlockAchievement('neuro_pulse');
+   saveHearts(); renderHearts();
+ }
+ function setHeartEegMode(id, mode) {
+   const h = hearts.find(x => x.id === id);
+   if (h) { h.eegMode = mode; saveHearts(); }
+ }
+ function cycleHeartSound(id) {
+   const h = hearts.find(x => x.id === id);
+   if (!h) return;
+   const order = ['icu', 'lubdub', 'bass808', 'synth', 'zombie'];
+   const next = order[(order.indexOf(h.soundPreset || 'icu') + 1) % order.length];
+   h.soundPreset = next;
+   playMonitorBeep(880, 0.08, 'sine', 0.16, next);
+   saveHearts(); renderHearts();
+   const menu = document.getElementById(`menu-${h.id}`);
+   if (menu) menu.classList.add('open');
+ }
+ function getSpo2Display(h) {
+   if (h.showEeg && h.eegMode === 'falsecpr') return 74;
+   if (['asystole', 'vfib', 'finevfib', 'pulselessvt', 'torsades'].includes(h.rhythm)) return 42;
+   if (h.rhythm === 'cpr') return 84;
+   if (['vtach', 'stelevation', 'pea', 'agonal'].includes(h.rhythm)) return 88;
+   return 98;
+ }
 
-      listEl.innerHTML = ACH_CATALOG.map(a => {
-        const isDone = !!data.unlocked[a.key];
-        let progressHint = '';
-        if (a.key === 'cousins' && !isDone) {
-          progressHint = ` (${(data.wonAfib ? 1 : 0) + (data.wonFlutter ? 1 : 0)}/2 episodes cleared)`;
-        }
-        return `
-          <div class="ach-card ${isDone ? 'unlocked' : ''}">
-            <div class="ach-icon">${isDone ? a.icon : '🔒'}</div>
-            <div>
-              <span class="ach-status">${isDone ? 'UNLOCKED' : 'LOCKED' + progressHint}</span>
-              <div style="font-size:15.5px; font-weight:800; color:#F8FAFC; margin-bottom:3px;">${a.title}</div>
-              <div style="font-size:12.5px; color:#CBD5E1; line-height:1.4;">${a.desc}</div>
-            </div>
-          </div>`;
-      }).join('');
-    }
+ let seqTargetHeartId = null;
+ function openSequenceModal(id) {
+   document.querySelectorAll('.dots-menu').forEach(m => m.classList.remove('open'));
+   const h = hearts.find(x => x.id === id);
+   if (!h) return;
+   if (h.seqState) { h.seqState = null; h.vfibThinFactor = 1; renderHearts(); return; }
+   seqTargetHeartId = id;
+   document.getElementById('sequence-modal').classList.add('open');
+ }
+ function closeSequenceModal() { document.getElementById('sequence-modal').classList.remove('open'); }
 
+ function startHeartSequence(type) {
+   const h = hearts.find(x => x.id === seqTargetHeartId);
+   closeSequenceModal();
+   if (!h) return;
+   ensureAudio();
+   h.autoCpr = false;
+   h.vfibThinFactor = 1;
+
+   if (type === 'codeblue') {
+     const durs = ['cb-s1','cb-s2','cb-s3','cb-s4','cb-s5'].map((id, i) => Math.max(1, parseInt(document.getElementById(id).value, 10) || [5,12,40,12,3][i]));
+     h.rhythm = 'normal'; h.prevRhythm = 'normal'; h.bpm = Math.round((h.normMin + h.normMax) / 2);
+     h.seqState = { type: 'codeblue', stage: 1, secLeft: durs[0], label: 'Code BLUE: Normal Sinus', cprStarted: false, durs };
+   } else {
+     const durs = ['zb-s1','zb-s2','zb-s3','zb-s4','zb-s5'].map((id, i) => Math.max(1, parseInt(document.getElementById(id).value, 10) || [5,12,12,12,12][i]));
+     h.rhythm = 'normal'; h.prevRhythm = 'normal'; h.bpm = 75;
+     h.seqState = { type: 'zombie', stage: 1, secLeft: durs[0], label: 'Zombie Seq: Normal Sinus', durs };
+     unlockAchievement('zombie_p');
+   }
+   renderHearts();
+ }
+
+ setInterval(() => {
+   let changed = false;
+   hearts.forEach(h => {
+     if (!h.seqState) return;
+     const st = h.seqState;
+     if (st.type === 'codeblue') {
+       if (st.cprStarted) {
+         if (h.rhythm === 'normal') { h.seqState = null; h.vfibThinFactor = 1; changed = true; }
+         return;
+       }
+       st.secLeft--;
+       if (st.stage === 3 && st.durs[2] > 0) {
+         st.vfibThinFactor = Math.max(0.22, st.secLeft / st.durs[2]);
+         h.vfibThinFactor = st.vfibThinFactor;
+         if (st.vfibThinFactor < 0.45 && h.rhythm === 'vfib') { h.rhythm = 'finevfib'; h.prevRhythm = 'finevfib'; }
+       }
+       if (st.secLeft <= 0) {
+         st.stage++;
+         if (st.stage === 2) {
+           h.rhythm = 'vfib'; h.prevRhythm = 'vfib'; h.bpm = 0; h.vfibThinFactor = 1;
+           st.secLeft = st.durs[1]; st.label = 'Code BLUE: V-Fib (Start CPR Now!)';
+           playMonitorBeep(1150, 0.16, 'sawtooth', 0.2);
+         } else if (st.stage === 3) {
+           st.secLeft = st.durs[2]; st.label = 'Code BLUE: No CPR — V-Fib Thinning...';
+         } else if (st.stage === 4) {
+           h.rhythm = 'asystole'; h.prevRhythm = 'asystole'; h.bpm = 0; h.vfibThinFactor = 1;
+           st.secLeft = st.durs[3]; st.label = 'Code BLUE: Asystole (Flatline)';
+         } else if (st.stage === 5) {
+           h.rhythm = 'normal'; h.prevRhythm = 'normal'; h.bpm = Math.round((h.normMin + h.normMax) / 2);
+           st.secLeft = st.durs[4]; st.label = 'Code BLUE: Final ROSC Sinus';
+           playMonitorBeep(980, 0.14, 'sine', 0.18);
+         } else { h.seqState = null; h.vfibThinFactor = 1; }
+       }
+       changed = true;
+     } else if (st.type === 'zombie') {
+       st.secLeft--;
+       if (st.secLeft <= 0) {
+         st.stage++;
+         if (st.stage === 2) { h.rhythm = 'junctional'; h.prevRhythm = 'junctional'; h.bpm = 48; st.secLeft = st.durs[1]; st.label = 'Zombie Seq: Infected (Junctional)'; }
+         else if (st.stage === 3) { h.rhythm = 'zombie_invp'; h.prevRhythm = 'zombie_invp'; h.bpm = 62; st.secLeft = st.durs[2]; st.label = 'Zombie Seq: Inverted P Wave'; }
+         else if (st.stage === 4) { h.rhythm = 'asystole'; h.prevRhythm = 'asystole'; h.bpm = 0; st.secLeft = st.durs[3]; st.label = 'Zombie Seq: Asystole'; }
+         else if (st.stage === 5) { h.rhythm = 'zombie_invp'; h.prevRhythm = 'zombie_invp'; h.bpm = 66; st.secLeft = st.durs[4]; st.label = 'Zombie Seq: Zombie Reanimated!'; }
+         else { h.seqState = null; }
+       }
+       changed = true;
+     }
+   });
+   if (changed) renderHearts();
+ }, 1000);
 // END PART 4 OF 5
 // START PART 5 OF 5: WORKER UPLOAD, STARTUP SCREENS & TRUE BPM ENGINE
     async function uploadRecordedVideo() {

@@ -293,7 +293,7 @@
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
       <div>
         <h2 style="font-family:'Orbitron',monospace; font-size:19px; color:#FACC15;">ACHIEVEMENTS</h2>
-        <p style="font-size:13px; color:#94A3B8;" id="ach-count-label">0 / 4 Unlocked</p>
+        <p style="font-size:13px; color:#94A3B8;" id="ach-count-label">0 / 8 Unlocked</p>
       </div>
     </div>
     <div id="achievements-list"></div>
@@ -3075,7 +3075,7 @@
             h.cprPulseStart = now;
             h.cprRate = 105;
             h.goodCprCount = (h.goodCprCount || 0) + 1;
-            playMonitorBeep(240, 0.08, 'triangle', 0.2);
+            playMonitorBeep(pitch, dur, 'sine', 0.1, h.soundPreset || 'icu'); 
           }
           return;
         }
@@ -3111,6 +3111,38 @@
       }
     }, 10);
 
+    function renderAuxWave(canvas, h, kind) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, ch = canvas.height, mid = ch / 2;
+      ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, w, ch);
+      ctx.lineWidth = 2; ctx.strokeStyle = kind === 'spo2' ? '#38BDF8' : '#C084FC';
+      ctx.beginPath();
+      const tNow = performance.now() * 0.001;
+      for (let x = 0; x <= w; x += 2) {
+        let y = mid;
+        if (kind === 'spo2') {
+          if (h.showEeg && h.eegMode === 'falsecpr') y = mid + Math.sin(x * 0.35 + tNow * 18) * 16;
+          else if (['asystole', 'vfib', 'finevfib', 'pulselessvt', 'torsades'].includes(h.rhythm)) y = mid + Math.sin(x * 0.15 + tNow * 4) * 2;
+          else {
+            const freq = Math.max(0.8, (h.bpm || 75) / 60);
+            const ph = ((x * 0.025 + tNow * freq) % 1 + 1) % 1;
+            y = mid + 8 + Math.exp(-Math.pow((ph - 0.25) / 0.11, 2)) * -18 + Math.exp(-Math.pow((ph - 0.45) / 0.09, 2)) * -8;
+          }
+        } else {
+          const mode = h.eegMode || 'awake';
+          if (mode === 'awake') y = mid + Math.sin(x * 0.45 + tNow * 22) * 6 + Math.cos(x * 0.8 + tNow * 15) * 4;
+          else if (mode === 'light') y = mid + Math.sin(x * 0.18 + tNow * 8) * 11;
+          else if (mode === 'deep') y = mid + Math.sin(x * 0.08 + tNow * 3) * 18;
+          else if (mode === 'rem') y = mid + Math.sin(x * 0.38 + tNow * 19) * 7 + Math.sin(x * 0.12) * 4;
+          else if (mode === 'anesthesia') y = mid + Math.sin(x * 0.5 + tNow * 20) * 15 * (Math.sin(x * 0.04 + tNow * 2) > 0.45 ? 1 : 0.06);
+          else if (mode === 'stroke') y = mid + Math.sin(x * 0.06 + tNow * 2.2) * 14 + Math.sin(x * 0.3 + tNow * 9) * 2;
+          else if (mode === 'falsecpr') y = mid + Math.sin(x * 0.28 + tNow * 16) * 20;
+        }
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
     let lastFrameTime = performance.now();
     function animateMonitors(now) {
       const dtSec = Math.min(0.1, (now - lastFrameTime) / 1000);
@@ -3118,8 +3150,15 @@
 
       hearts.forEach(h => {
         const canvas = document.getElementById(`canvas-${h.id}`);
-        if (!canvas) return;
-        renderSweepEcgCanvas(canvas, h, dtSec);
+        if (canvas) renderSweepEcgCanvas(canvas, h, dtSec);
+        if (h.showSpo2) {
+          const sc = document.getElementById(`spo2-canvas-${h.id}`);
+          if (sc) renderAuxWave(sc, h, 'spo2');
+        }
+        if (h.showEeg) {
+          const ec = document.getElementById(`eeg-canvas-${h.id}`);
+          if (ec) renderAuxWave(ec, h, 'eeg');
+        }
       });
       if (mgHeart) {
         const mgCanvas = document.getElementById('mg-ecg-canvas');
@@ -3127,11 +3166,6 @@
       }
       requestAnimationFrame(animateMonitors);
     }
-
-    loadCustomRhythms();
-    loadHearts();
-    renderHearts();
-    requestAnimationFrame(animateMonitors);
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

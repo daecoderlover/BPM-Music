@@ -1,4 +1,4 @@
-const CACHE_NAME = 'v1.5.1 (Beta)';
+const CACHE_NAME = 'v1.5.2 (Beta)';
 const CORE_ASSETS = [
   './',
   './index.html',
